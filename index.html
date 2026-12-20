@@ -152,6 +152,7 @@ dialog.lado::backdrop{background:#12261e99}
 #avisos{z-index:80}.ctl{opacity:.6}
 .comp th.num{white-space:normal}
 @media(max-width:620px){.logos{gap:10px}.logos .lb{height:17px}.logos .lq{height:25px}}
+.usada td{background:#e3f1e9;font-weight:600}
 </style>
 </head>
 <body>
@@ -309,6 +310,8 @@ function calcular(){
     if(g.est==='Entregada'&&!g.conNov&&NOENT.test(g.desc)) g.alertas.push('Cerrada sin novedad, pero la descripción sugiere que no se entregó');
     if(inv!=null&&bod!=null&&bod>inv&&g.est==='Entregada'&&prev==null) g.alertas.push('Volvió a bodega después de la investigación; el tiempo cuenta desde la investigación');
     if(cre!=null&&g.fin!=null&&g.fin<cre) g.alertas.push('La fecha de finalizado es anterior a la de creación');
+    g.vers=leerVers(r);
+    if(g.vers.length>1) g.alertas.push('Tiene '+g.vers.length+' registros en la plataforma; el informe usa el del Id '+(r.Id||'sin Id')+' ('+frase(r.Estado||'')+(r.finalizado?', finalizado '+fFH(P(r.finalizado)):'')+')');
     if(S.modo==='cliente')g.alertas=[];
     PORGUIA[g.guia]=g;
     return g;
@@ -356,6 +359,21 @@ function leerCSV(t){
   if(c||f.length){f.push(c);filas.push(f)}
   return filas;
 }
+/* Una misma guía puede venir con varios servicios. Se usa: 1) la finalizada y entregada,
+   2) otra finalizada, 3) la que sigue abierta; entre iguales, la más reciente. Un mismo Id
+   siempre se actualiza con su versión más nueva. Los demás servicios quedan en _otros. */
+function rango(o){var n=llano(o.Novedad);if(P(o.finalizado)==null)return 1;return claseDe(o)==='Entregada'&&(!n||n==='sin novedad'||n.indexOf('parcial')>=0)?3:2}
+function gana(o,v){if(o.Id&&o.Id===v.Id)return ultima(o)>=ultima(v);var a=rango(o),b=rango(v);return a!==b?a>b:ultima(o)>=ultima(v)}
+var CVER=['Id','Estado','Novedad','Fecha de creacion','en_bodega','bodega_no_entrega','investigacion','finalizado'];
+function verDe(o){var x={};CVER.forEach(function(c){if(o[c])x[c]=o[c]});return x}
+function leerVers(r){var l=[];try{l=JSON.parse(r._otros||'[]')}catch(e){l=[]}return l.length?l:[verDe(r)]}
+function sumarVers(v,o){
+  var l=v?leerVers(v):[],k=function(x){return x.Id||x['Fecha de creacion']};
+  if(v&&!l.some(function(x){return k(x)===k(v)}))l.push(verDe(v));
+  var n=verDe(o),i=-1;l.forEach(function(x,j){if(k(x)===k(n))i=j});
+  if(i<0)l.push(n);else if(ultima(n)>=ultima(l[i]))l[i]=n;
+  return l.sort(function(a,b){return (P(a['Fecha de creacion'])||0)-(P(b['Fecha de creacion'])||0)});
+}
 function revisarArchivo(texto,nombre,forzar){
   var m=leerCSV(texto),cols=(m.shift()||[]).map(function(x){return x.trim()});
   var falta=['Guia','Estado','Novedad','Cliente','Fecha','en_bodega','investigacion','finalizado','Fecha de creacion','Ciudad','Tipo canal','Descripcion de novedad'].filter(function(c){return cols.indexOf(c)<0});
@@ -367,12 +385,12 @@ function revisarArchivo(texto,nombre,forzar){
   lista.forEach(function(o){
     if(!o.Guia||P(o['Fecha de creacion'])==null){r.malas++;return}
     r.filas++;
-    var v=tmp[o.Guia]||base[o.Guia];
-    if(v&&cols.every(function(c){return (v[c]||'')===o[c]})){r.sinCambio++;return}
-    if(v&&!forzar&&ultima(o)<ultima(v)){r.omitidas++;return}
+    var v=tmp[o.Guia]||base[o.Guia],vs=sumarVers(v,o),vt=JSON.stringify(vs),nuevaV=!v||vt!==(v._otros||'');
+    if(v&&cols.every(function(c){return (v[c]||'')===o[c]})){if(nuevaV){tmp[o.Guia]=Object.assign({},v,{_otros:vt})}r.sinCambio++;return}
+    if(v&&!forzar&&!gana(o,v)){if(nuevaV)tmp[o.Guia]=Object.assign({},v,{_otros:vt});r.omitidas++;return}
     if(!v)r.nuevas++;else if(!tmp[o.Guia])r.actualizadas++;
     var n=fusionar(v,o),h=isoh(ahora());
-    n._primera_carga=v&&v._primera_carga||h;n._ultima_carga=h;n._archivo=nombre;n._bne_previa=n._bne_previa||'';
+    n._primera_carga=v&&v._primera_carga||h;n._ultima_carga=h;n._archivo=nombre;n._bne_previa=n._bne_previa||'';n._otros=vt;
     tmp[o.Guia]=n;
   });
   r.cambios=Object.keys(tmp).map(function(k){return tmp[k]});
@@ -421,14 +439,14 @@ function bajar(blob,nombre){
 }
 function nArchivo(p){return (p+' '+nPeriodo()+(nLugar()?' '+nLugar():'')).replace(/[^\wáéíóúñÁÉÍÓÚÑ]+/g,'_')}
 
-var EXTRA=['Gestión','Estado informe','Corte semana','Inicio de conteo','Origen del conteo','Arranca el reloj','Vence','Horas hábiles','Cumple promesa','Días vencidos','Justificación','Motivo justificación','Devolución','Motivo devolución','Siniestro','Investigación','Bodega no entrega','Por revisar (interno)'];
+var EXTRA=['Gestión','Estado informe','Corte semana','Inicio de conteo','Origen del conteo','Arranca el reloj','Vence','Horas hábiles','Cumple promesa','Días vencidos','Justificación','Motivo justificación','Devolución','Motivo devolución','Siniestro','Investigación','Bodega no entrega','Registros en plataforma','Por revisar (interno)'];
 function extraDe(g){
   var c=g.casos,e=function(t,k){return c[t]?c[t][k||'estado']:''};
-  var fila=[g.gestion,g.est,g.fg==null?'':nSem(lunes(g.fg)),isoh(g.ini),g.origen||'',isoh(g.reloj),isoh(g.vence),g.h==null?'':Math.round(g.h*100)/100,g.cumple==null?'No aplica':g.cumple?'Sí':'No',g.dias==null?'':g.dias,g.just,e('Justificación','motivo'),e('Devolución'),e('Devolución','motivo'),e('Siniestro'),e('Investigación'),e('Bodega no entrega'),g.alertas.join(' | ')];
+  var fila=[g.gestion,g.est,g.fg==null?'':nSem(lunes(g.fg)),isoh(g.ini),g.origen||'',isoh(g.reloj),isoh(g.vence),g.h==null?'':Math.round(g.h*100)/100,g.cumple==null?'No aplica':g.cumple?'Sí':'No',g.dias==null?'':g.dias,g.just,e('Justificación','motivo'),e('Devolución'),e('Devolución','motivo'),e('Siniestro'),e('Investigación'),e('Bodega no entrega'),g.vers.length,g.alertas.join(' | ')];
   return editable()?fila:fila.slice(0,-1);
 }
 var OCULTAS={'Documento del Conductor del Recurso':1,'Numero Cedula Remitente':1,_primera_carga:1,_ultima_carga:1,_archivo:1,Id:1};
-function colsUtiles(){return S.cols.filter(function(c){return !(S.modo==='cliente'&&OCULTAS[c])&&c!=='Guia'&&S.filas.some(function(r){return r[c]})})}
+function colsUtiles(){return S.cols.filter(function(c){return c[0]!=='_'&&!(S.modo==='cliente'&&OCULTAS[c])&&c!=='Guia'&&S.filas.some(function(r){return r[c]})})}
 function hojaGuias(nombre,l){
   var cs=colsUtiles();
   return {nombre:nombre,cols:['Guia'].concat(editable()?EXTRA:EXTRA.slice(0,-1),cs),filas:l.map(function(g){return [g.guia].concat(extraDe(g),cs.map(function(c){return g.r[c]||''}))})};
@@ -780,10 +798,11 @@ function ficha(guia,tipo){
   if(P(r._bne_previa)!=null)fe.unshift('_bne_previa');
   var fotos=String(r['link de imagenes']||'').split('|').map(function(x){return x.trim()}).filter(function(x){return x.indexOf('http')===0});
   var al=editable()&&g.alertas.length?'<p class="aviso">'+E(g.alertas.join('. '))+'</p>':'';
-  var h='<div class="dt"><div><h2>Guía '+E(g.guia)+'</h2>'+chip(g.gestion)+chEst(g)+(g.conNov&&g.nov!==g.est?chip(g.nov,'av'):'')+(g.cumple==null?'':chCum(g))+'</div><button class="b s" data-a="cerrar">Cerrar</button></div><div class="dc">'+al
+  var h='<div class="dt"><div><h2>Guía '+E(g.guia)+'</h2>'+chip(g.gestion)+chEst(g)+(g.conNov&&g.nov!==g.est?chip(g.nov,'av'):'')+(g.cumple==null?'':chCum(g))+(g.vers.length>1?chip(g.vers.length+' registros','av'):'')+'</div><button class="b s" data-a="cerrar">Cerrar</button></div><div class="dc">'+al
   +'<section><h3>Tiempo de entrega</h3>'+dl([['El conteo parte de',g.origen+': '+fFH(g.ini)],['Arranca el reloj',fFH(g.reloj)],['Vence',fFH(g.vence)],['Cierre',g.fin!=null?fFH(g.fin):'Sin cerrar'],['Horas hábiles',g.h!=null?hrs(g.h):'No aplica'],['Días vencidos',nDias(g.dias)],['Fecha del servicio',g.fg!=null?fF(g.fg)+' '+iso(g.fg).slice(0,4):''],['Corte',g.fg!=null?nSem(lunes(g.fg)):'']])+(g.liberada?'<p class="nota">El cliente liberó la guía: esta visita no cuenta para el performance.</p>':g.est==='Bodega no entrega'&&S.cfg.bne==='no'?'<p class="nota">Bodega no entrega no cuenta para el performance.</p>':'')+'</section>'
   +'<section><h3>Novedad</h3>'+dl([['Novedad',g.nov||'Sin registrar'],['Descripción',g.desc],['Unidades reportadas',g.unid],['Evidencias',fotos.map(function(x,i){return '<button class="lnk" data-a="foto" data-v="'+E(x)+'">Foto '+(i+1)+'</button>'}).join(' '),1]])+'</section>'
   +'<section><h3>Cliente y entrega</h3>'+dl([['Cliente',r.Cliente],['Documento',r['Documento del Cliente']],['Teléfono',r['Telefono del cliente']],['Dirección',r.Direccion],['Ciudad',g.ciudad],['Conductor',r.Conductor],['Contenido',r.Contenido],['Cantidad',r.cantidad],['Valor declarado',+r['Valor declarado']?'$ '+num(Math.round(r['Valor declarado'])):'']])+'</section>'
+  +(g.vers.length>1?'<section><h3>Registros de esta guía en la plataforma ('+g.vers.length+')</h3><p class="nota">El informe usa el marcado: primero el finalizado y entregado, luego otro finalizado y por último el que sigue abierto. Entre iguales, el más reciente.</p><div class="rod"><table><thead><tr><th>Id</th><th>Estado</th><th>Novedad</th><th>Creado</th><th>Finalizado</th><th></th></tr></thead><tbody>'+g.vers.map(function(x){var u=x.Id?x.Id===r.Id:x['Fecha de creacion']===r['Fecha de creacion'];return '<tr'+(u?' class="usada"':'')+'><td>'+E(x.Id||'')+'</td><td>'+E(frase(x.Estado||''))+'</td><td>'+E(x.Novedad||'')+'</td><td class="nw">'+fFH(P(x['Fecha de creacion']))+'</td><td class="nw">'+(x.finalizado?fFH(P(x.finalizado)):'Sin finalizar')+'</td><td>'+(u?chip('En el informe','ok'):'')+'</td></tr>'}).join('')+'</tbody></table></div></section>':'')
   +'<section><h3>Recorrido de estados</h3><ul class="linea">'+fe.map(function(c){return '<li>'+(c==='_bne_previa'?'Bodega no entrega (primera visita)':NOMF[c])+'<br><small>'+fFH(P(r[c]))+'</small></li>'}).join('')+'</ul></section>'
   +'<section><h3>Seguimiento y anotaciones</h3>'+(g.hist.length?'<ul class="linea">'+g.hist.slice().reverse().map(function(e){
     return '<li><span class="'+(e.anulado?'anulado':'')+'"><b>'+E(e.tipo)+(e.estado?': '+E(e.estado):'')+'</b>'+(e.motivo?', '+E(e.motivo):'')+(+e.valor?', $ '+num(e.valor):'')+(e.nota?'<br>'+E(e.nota).replace(/https?:[^\s<]+/g,function(u){return '<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+u+'</a>'}):'')+'</span><br><small>'+fFH(P(e.fecha))+(e.responsable?', '+E(e.responsable):'')+(editable()?'. Registró '+E(e.usuario||'sin usuario')+' el '+fFH(P(e.registro))+(e.visible==='no'?'. Nota interna':''):'')+'</small>'
@@ -865,7 +884,7 @@ function registrar(evs){
 function subir(r){
   var carga={archivo:r.archivo,filas:r.filas,nuevas:r.nuevas,actualizadas:r.actualizadas,sinCambio:r.sinCambio,omitidas:r.omitidas};
   if(S.modo==='sheets'){
-    var cols=r.cols.concat(['_bne_previa','_primera_carga','_ultima_carga','_archivo']);
+    var cols=r.cols.concat(['_bne_previa','_primera_carga','_ultima_carga','_archivo','_otros']);
     return servidor('guardarData',{version:S.version,cols:cols,filas:r.cambios.map(function(o){return cols.map(function(c){return o[c]||''})}),carga:carga}).then(function(x){
       if(x.conflicto)return recargar().then(function(){pintar();throw new Error('Otra persona guardó cambios mientras revisabas el archivo. Ya tienes la versión nueva; vuelve a subirlo.')});
       return recargar();
@@ -952,7 +971,7 @@ function revisar(t,n,forzar){
   try{
     var r=revisarArchivo(t,n,forzar);REV={t:t,n:n,r:r};
     d.innerHTML='<br><h3>'+E(n)+'</h3><div class="fichas">'+fic('Nuevas',num(r.nuevas))+fic('Actualizadas',num(r.actualizadas))+fic('Sin cambio',num(r.sinCambio))+'</div>'
-    +(r.omitidas||forzar?'<label class="chk aviso"><input type="checkbox" id="forzar"'+(forzar?' checked':'')+'><span>'+(forzar?'Reemplazar aunque el archivo sea más antiguo que lo guardado.':num(r.omitidas)+' guías ya tienen información más reciente y no se van a tocar. Marca aquí para reemplazarlas de todas formas.')+'</span></label><br>':'')
+    +(r.omitidas||forzar?'<label class="chk aviso"><input type="checkbox" id="forzar"'+(forzar?' checked':'')+'><span>'+(forzar?'Reemplazar aunque el archivo sea más antiguo que lo guardado.':num(r.omitidas)+(r.omitidas===1?' registro no se usa':' registros no se usan')+' porque la guía ya tiene uno finalizado y entregado, o más reciente. Quedan guardados en la ficha de la guía. Marca aquí solo si quieres reemplazar de todas formas.')+'</span></label><br>':'')
     +(r.malas?'<p class="aviso mal">'+num(r.malas)+' filas no tienen guía o fecha de creación y no se suben.</p><br>':'')
     +'<button class="b p" data-a="confirmar"'+(r.cambios.length?'':' disabled')+'>'+(r.cambios.length?'Guardar '+num(r.cambios.length)+' guías':'No hay cambios por guardar')+'</button>';
     if($('#forzar'))$('#forzar').onchange=function(){revisar(t,n,this.checked)};
