@@ -69,7 +69,7 @@ th button{border:0;background:none;padding:0;font-weight:600;color:inherit;text-
 td{padding:8px 10px;border-bottom:1px solid var(--linea);vertical-align:top}
 .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.nw{white-space:nowrap}
 tbody tr:hover{background:#f8fbf9}tfoot td{font-weight:700;border-top:1px solid var(--v5);border-bottom:0}
-td.largo{min-width:190px;max-width:330px;overflow-wrap:anywhere}
+td{white-space:nowrap}
 .lnk{border:0;background:none;padding:0;color:var(--v7);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .ch{display:inline-block;border-radius:5px;padding:1px 8px;font-size:12.5px;font-weight:600;background:var(--v1);color:var(--v8);white-space:nowrap}
 .ch.ok{background:var(--okS);color:#17603f}.ch.no{background:var(--noS);color:#8c2c14}.ch.av{background:var(--avS);color:#6d5000}.ch.ne{background:#ecefed;color:#46544c}
@@ -163,6 +163,18 @@ dialog.lado::backdrop{background:#12261e99}
 @media(max-width:620px){.lab{flex:1}.multi summary{min-width:0}}
 .filtros .multi .pop label{flex-direction:row;align-items:center;gap:9px;font-size:14px}
 .multi .pop input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--v7)}
+
+.c{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}.largo .c{max-width:300px}
+.c br{display:none}.c small{margin-left:6px}.c .ch{vertical-align:1px}
+table.fija{table-layout:fixed}table.fija .c{max-width:none}table.fija th{overflow:hidden;text-overflow:ellipsis}
+th{position:relative}
+.rz{position:absolute;right:0;top:4px;bottom:4px;width:8px;cursor:col-resize;touch-action:none;border-right:2px solid transparent}
+th:hover .rz{border-right-color:var(--v2)}.rz:hover,.rz.on{border-right-color:var(--v7)!important}
+body.arrastra{cursor:col-resize;user-select:none}
+.dt{flex-wrap:wrap;padding-bottom:0}
+.ftabs{flex-basis:100%;display:flex;gap:2px;overflow-x:auto;margin:6px -6px 0}
+.ftabs button{border:0;background:none;padding:9px 12px 10px;font-weight:600;color:var(--tinta2);border-bottom:3px solid transparent;white-space:nowrap;border-radius:6px 6px 0 0}
+.ftabs button:hover{background:var(--v1)}.ftabs [aria-selected=true]{color:var(--v9);border-bottom-color:var(--v7)}
 </style>
 </head>
 <body>
@@ -482,7 +494,7 @@ var CASOS={
   'Investigación':{est:['Abierta','En curso','Esperando respuesta del cliente','Resuelta: entregada','Resuelta: pasa a devolución','Resuelta: pasa a siniestro'],fin:['Resuelta: entregada','Resuelta: pasa a devolución','Resuelta: pasa a siniestro'],mot:['Cliente final dice no haber recibido','Guía sin ubicar','Faltante de producto','Evidencia no válida']},
   'Bodega no entrega':{est:['Pendiente de gestión','Contactando al cliente','Liberada para nueva entrega','Entregada en nuevo intento','Pasa a devolución','Cerrada sin entregar'],fin:['Entregada en nuevo intento','Pasa a devolución','Cerrada sin entregar'],mot:['Cliente final ausente','Dirección errada o incompleta','Cliente final no contesta','Sitio cerrado','No autorizan ingreso','Cliente final rechaza']},
   'Justificación':{est:['En revisión','Aceptada','Rechazada'],fin:['Aceptada','Rechazada'],mot:['Dirección errada o incompleta','Cliente final ausente','Cliente pidió reprogramar','Entregado a tiempo, cierre tardío en la app','Sin fecha de ingreso a bodega','Ingreso tardío a bodega','Orden público o fuerza mayor','Centro comercial no autoriza ingreso']},
-  'Novedad':{est:['Abierta','En gestión','Cerrada'],fin:['Cerrada'],mot:['Entrega parcial','Estado por corregir en el sistema','Cambio de dirección','Reclamo del cliente']},
+  'Novedad':{est:['Abierta','En gestión','Justificada','Cerrada'],fin:['Justificada','Cerrada'],mot:['Entregada, falta cerrar en la app','Estado por corregir en el sistema','En ruta de entrega','Reprogramada por el cliente','Dirección por confirmar','Servicio duplicado','Cancelada por el cliente','Entrega parcial','Cambio de dirección','Reclamo del cliente']},
   'Nota':{est:[],fin:[],mot:[]}
 };
 function editable(){return S.modo!=='cliente'&&S.edita!==false}
@@ -545,13 +557,38 @@ function pintarTabla(id){
   var t=TB[id],d=$('[data-tb="'+id+'"]');if(!t||!d)return;
   var l=filasDe(t),N=50,sel=t.op.sel&&editable(),tot=Math.max(1,Math.ceil(l.length/N));t.p=Math.max(0,Math.min(t.p,tot-1));
   var v=l.slice(t.p*N,t.p*N+N);
-  $('.cu',d).innerHTML='<div class="rod"><table><thead><tr>'+(sel?'<th><input type="checkbox" data-st="'+id+'" aria-label="Seleccionar las de esta página"></th>':'')
-  +t.cols.map(function(c,i){return '<th class="'+(c.c==='num'?'num':'')+'"'+(t.o===i?' aria-sort="'+(t.d>0?'ascending':'descending')+'"':'')+'>'+(c.acc?'':'<button data-a="orden" data-v="'+id+'" data-i="'+i+'">'+E(c.n)+(t.o===i?(t.d>0?' ↑':' ↓'):'')+'</button>')+'</th>'}).join('')+'</tr></thead><tbody>'
-  +v.map(function(g){return '<tr>'+(sel?'<td><input type="checkbox" data-sg="'+id+'" value="'+E(g.guia)+'" aria-label="Seleccionar '+E(g.guia)+'"'+(t.sel[g.guia]?' checked':'')+'></td>':'')+t.cols.map(function(c){return '<td class="'+(c.c||'')+'">'+(c.h?c.h(g):E(c.v(g)))+'</td>'}).join('')+'</tr>'}).join('')
+  var an=anchos(id,t.cols,sel);
+  $('.cu',d).innerHTML='<div class="rod"><table'+(an?' class="fija" style="width:'+an.reduce(function(a,b){return a+b},0)+'px"':'')+'>'+(an?'<colgroup>'+an.map(function(w){return '<col style="width:'+w+'px">'}).join('')+'</colgroup>':'')+'<thead><tr>'+(sel?'<th><input type="checkbox" data-st="'+id+'" aria-label="Seleccionar las de esta página"></th>':'')
+  +t.cols.map(function(c,i){return '<th class="'+(c.c==='num'?'num':'')+'"'+(t.o===i?' aria-sort="'+(t.d>0?'ascending':'descending')+'"':'')+'>'+(c.acc?'':'<button data-a="orden" data-v="'+id+'" data-i="'+i+'">'+E(c.n)+(t.o===i?(t.d>0?' ↑':' ↓'):'')+'</button><span class="rz" data-rz="'+id+'" title="Arrastra para cambiar el ancho. Doble clic: restablecer la tabla"></span>')+'</th>'}).join('')+'</tr></thead><tbody>'
+  +v.map(function(g){return '<tr>'+(sel?'<td><input type="checkbox" data-sg="'+id+'" value="'+E(g.guia)+'" aria-label="Seleccionar '+E(g.guia)+'"'+(t.sel[g.guia]?' checked':'')+'></td>':'')+t.cols.map(function(c){return '<td class="'+(c.c||'')+'"><div class="c">'+(c.h?c.h(g):E(c.v(g)))+'</div></td>'}).join('')+'</tr>'}).join('')
   +'</tbody></table></div><div class="pie"><span>'+(l.length?num(t.p*N+1)+' a '+num(Math.min(l.length,(t.p+1)*N))+' de '+num(l.length):'Nada coincide con la búsqueda')+'</span>'
   +(tot>1?'<span class="acc"><button class="b s" data-a="pag" data-v="'+id+'" data-i="-1"'+(t.p?'':' disabled')+'>Anterior</button><button class="b s" data-a="pag" data-v="'+id+'" data-i="1"'+(t.p<tot-1?'':' disabled')+'>Siguiente</button></span>':'')+'</div>';
   marcarSel(id);
 }
+/* Anchos de columna que cada persona ajusta; se guardan en su navegador */
+var LANCHO='informe_boticario_anchos';
+function anchosGuardados(){try{return JSON.parse(memo(LANCHO)||'{}')}catch(e){return {}}}
+function anchos(id,cols,sel){
+  var a=anchosGuardados(),hay=cols.some(function(c){return a[id+'|'+c.n]});if(!hay)return null;
+  return (sel?[38]:[]).concat(cols.map(function(c){return a[id+'|'+c.n]||(c.acc?110:c.c==='num'?95:c.c==='largo'?260:150)}));
+}
+function iniciarAncho(h,e){
+  var tb=h.closest('table'),th=h.parentNode,id=h.dataset.rz,t=TB[id],ths=[].slice.call(tb.querySelectorAll('thead th'));
+  if(!tb.classList.contains('fija')){
+    var ws=ths.map(function(x){return x.getBoundingClientRect().width});
+    var cg=document.createElement('colgroup');ws.forEach(function(w){var c=document.createElement('col');c.style.width=w+'px';cg.appendChild(c)});
+    tb.insertBefore(cg,tb.firstChild);tb.classList.add('fija');tb.style.width=ws.reduce(function(a,b){return a+b},0)+'px';
+  }
+  var cols=[].slice.call(tb.querySelectorAll('col')),k=ths.indexOf(th),col=cols[k],x0=e.clientX,w0=parseFloat(col.style.width),t0=parseFloat(tb.style.width);
+  h.classList.add('on');document.body.classList.add('arrastra');
+  function mover(ev){var w=Math.max(48,w0+ev.clientX-x0);col.style.width=w+'px';tb.style.width=(t0+w-w0)+'px'}
+  function soltar(){
+    removeEventListener('pointermove',mover);removeEventListener('pointerup',soltar);h.classList.remove('on');document.body.classList.remove('arrastra');
+    var a=anchosGuardados(),off=ths.length-t.cols.length;t.cols.forEach(function(c,i){if(!c.acc)a[id+'|'+c.n]=Math.round(parseFloat(cols[i+off].style.width))});memo(LANCHO,JSON.stringify(a));
+  }
+  addEventListener('pointermove',mover);addEventListener('pointerup',soltar);
+}
+function restablecerAnchos(id){var a=anchosGuardados();Object.keys(a).forEach(function(k){if(k.indexOf(id+'|')===0)delete a[k]});memo(LANCHO,JSON.stringify(a));pintarTabla(id)}
 function marcarSel(id){
   var b=$('[data-tb="'+id+'"] [data-a=masivo]');if(!b)return;
   var n=Object.keys(TB[id].sel).length;b.disabled=!n;
@@ -620,7 +657,7 @@ var TABS=[
  ['devoluciones','Devoluciones',function(){return listaDev().filter(function(g){return !g.casos['Devolución']||abierto(g,'Devolución')}).length},1],
  ['siniestros','Siniestros',function(){return periodo().filter(function(g){return abierto(g,'Siniestro')}).length},1],
  ['investigacion','Investigación',function(){return periodo().filter(invAbierta).length},1],
- ['validacion','Validación',function(){return periodo().filter(function(g){return g.est==='Validación'}).length},1],
+ ['validacion','Validación',function(){return porValidar().length},1],
  ['detalle','Detalle'],['historial','Historial'],['config','Configuración']];
 function tabsVisibles(){return TABS.filter(function(t){return editable()||(t[0]!=='config'&&t[0]!=='historial'&&(t[0]!=='validacion'||S.conVal))})}
 function listaBNE(){return lugar().filter(function(g){return g.fbne!=null&&enFecha(g.pbne)})}
@@ -770,10 +807,16 @@ VER.investigacion=function(){
     tabla('ic',cs.concat([CO.fin,CO.hor,CO.cum,cCaso(T,'Gestión'),cCaso('Devolución'),cDato(T,'nota','Detalle','largo'),cAcc(T)]),c,{o:5,d:-1,vacio:'Ninguna guía ha salido de investigación.'}));
 };
 
+function justificada(g){return !!g.casos.Novedad&&!abierto(g,'Novedad')}
+function porValidar(){return periodo().filter(function(g){return g.est==='Validación'&&!justificada(g)})}
 VER.validacion=function(){
-  var T='Novedad',l=periodo().filter(function(g){return g.est==='Validación'}),r=periodo().filter(function(g){return g.alertas.length});
-  return caja('Servicios que siguen abiertos',SIEMPRE+' Ningún servicio debería quedar en asignado, no asignado, llegada o similares. No entran al performance.',
-    tabla('va',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.cre,{n:'Días abierta',v:function(g){return Math.max(0,Math.floor((ahora()-P(g.r['Fecha de creacion']))/DIA))},c:'num'},CO.con,cCaso(T,'Seguimiento'),cDato(T,'nota','Detalle','largo'),cAcc(T)],l,{o:5,sel:T,vacio:'No hay servicios abiertos por validar.'}))
+  var T='Novedad',l=periodo().filter(function(g){return g.est==='Validación'}),pe=l.filter(function(g){return !justificada(g)}),ju=l.filter(justificada),r=periodo().filter(function(g){return g.alertas.length});
+  var dias={n:'Días abierta',v:function(g){return Math.max(0,Math.floor((ahora()-P(g.r['Fecha de creacion']))/DIA))},c:'num'};
+  return tira([fic('Abiertas en la data',num(l.length),'','z'),fic('Por gestionar',num(pe.length),'Sin justificar','r'),fic('Justificadas o cerradas',num(ju.length),l.length?pct(ju.length/l.length)+' del barrido':'','v')])
+  +caja('Por gestionar',SIEMPRE+' Servicios en asignado, no asignado, llegada o similares que nadie ha justificado. Marca varias para justificarlas juntas.',
+    tabla('va',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.cre,dias,CO.con,cCaso(T,'Seguimiento'),cDato(T,'nota','Detalle','largo'),cAcc(T)],pe,{o:5,sel:T,vacio:'Todo está justificado. Buen barrido.'}))
+  +caja('Justificadas o cerradas','Ya tienen explicación. Siguen fuera del performance hasta que la data las traiga finalizadas; entonces salen solas de esta pestaña.',
+    tabla('vj',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,dias,cCaso(T,'Estado'),cDato(T,'motivo','Motivo','largo'),cDato(T,'fecha','Fecha'),cDato(T,'responsable','Responsable'),cDato(T,'nota','Detalle','largo'),cDato(T,'usuario','Registró'),cAcc(T)],ju,{o:8,d:-1,sel:T,vacio:'Todavía no hay servicios justificados en esta selección.'}))
   +(editable()?caja('Guías con datos por revisar','Señales encontradas en las descripciones y fechas. No cambian ningún indicador y no salen en la copia del cliente.',
     tabla('al',[CO.guia,CO.ges,CO.ciu,CO.est,CO.nov,CO.des,{n:'Qué revisar',v:function(g){return g.alertas.join('. ')},c:'largo'},CO.fin,cCaso(T,'Seguimiento'),cAcc(T)],r,{o:6,sel:T,vacio:'No hay datos por revisar.'})):'');
 };
@@ -807,30 +850,36 @@ var NOMF={'Fecha de creacion':'Creación',asignado:'Asignado',recolectado:'Recol
 function dl(l){return '<dl class="datos">'+l.filter(function(x){return x[1]}).map(function(x){return '<div><dt>'+E(x[0])+'</dt><dd>'+(x[2]?x[1]:E(x[1]))+'</dd></div>'}).join('')+'</dl>'}
 function ficha(guia,tipo){
   var g=PORGUIA[guia];if(!g)return;
+  var ft=tipo?'seg':guia===S.fguia&&S.ftab||'res';S.fguia=guia;S.ftab=ft;
   var r=g.r,d=$('#lado'),fe=FECHAS.filter(function(c){return P(r[c])!=null}).sort(function(a,b){return P(r[a])-P(r[b])});
   if(P(r._bne_previa)!=null)fe.unshift('_bne_previa');
   var fotos=String(r['link de imagenes']||'').split('|').map(function(x){return x.trim()}).filter(function(x){return x.indexOf('http')===0});
   var al=editable()&&g.alertas.length?'<p class="aviso">'+E(g.alertas.join('. '))+'</p>':'';
-  var h='<div class="dt"><div><h2>Guía '+E(g.guia)+'</h2>'+chip(g.gestion)+chEst(g)+(g.conNov&&g.nov!==g.est?chip(g.nov,'av'):'')+(g.cumple==null?'':chCum(g))+(g.vers.length>1?chip(g.vers.length+' registros','av'):'')+'</div><button class="b s" data-a="cerrar">Cerrar</button></div><div class="dc">'+al
-  +'<section><h3>Tiempo de entrega</h3>'+dl([['El conteo parte de',g.origen+': '+fFH(g.ini)],['Arranca el reloj',fFH(g.reloj)],['Vence',fFH(g.vence)],['Cierre',g.fin!=null?fFH(g.fin):'Sin cerrar'],['Horas hábiles',g.h!=null?hrs(g.h):'No aplica'],['Días vencidos',nDias(g.dias)],['Fecha del servicio',g.fg!=null?fF(g.fg)+' '+iso(g.fg).slice(0,4):''],['Corte',g.fg!=null?nSem(lunes(g.fg)):'']])+(g.liberada?'<p class="nota">El cliente liberó la guía: esta visita no cuenta para el performance.</p>':g.est==='Bodega no entrega'&&S.cfg.bne==='no'?'<p class="nota">Bodega no entrega no cuenta para el performance.</p>':'')+'</section>'
-  +'<section><h3>Novedad</h3>'+dl([['Novedad',g.nov||'Sin registrar'],['Descripción',g.desc],['Unidades reportadas',g.unid],['Evidencias',fotos.map(function(x,i){return '<button class="lnk" data-a="foto" data-v="'+E(x)+'">Foto '+(i+1)+'</button>'}).join(' '),1]])+'</section>'
-  +'<section><h3>Cliente y entrega</h3>'+dl([['Cliente',r.Cliente],['Documento',r['Documento del Cliente']],['Teléfono',r['Telefono del cliente']],['Dirección',r.Direccion],['Ciudad',g.ciudad],['Conductor',r.Conductor],['Contenido',r.Contenido],['Cantidad',r.cantidad],['Valor declarado',+r['Valor declarado']?'$ '+num(Math.round(r['Valor declarado'])):'']])+'</section>'
-  +(g.vers.length>1?'<section><h3>Registros de esta guía en la plataforma ('+g.vers.length+')</h3><p class="nota">El informe usa el marcado: primero el finalizado y entregado, luego otro finalizado y por último el que sigue abierto. Entre iguales, el más reciente.</p><div class="rod"><table><thead><tr><th>Id</th><th>Estado</th><th>Novedad</th><th>Creado</th><th>Finalizado</th><th></th></tr></thead><tbody>'+g.vers.map(function(x){var u=x.Id?x.Id===r.Id:x['Fecha de creacion']===r['Fecha de creacion'];return '<tr'+(u?' class="usada"':'')+'><td>'+E(x.Id||'')+'</td><td>'+E(frase(x.Estado||''))+'</td><td>'+E(x.Novedad||'')+'</td><td class="nw">'+fFH(P(x['Fecha de creacion']))+'</td><td class="nw">'+(x.finalizado?fFH(P(x.finalizado)):'Sin finalizar')+'</td><td>'+(u?chip('En el informe','ok'):'')+'</td></tr>'}).join('')+'</tbody></table></div></section>':'')
-  +'<section><h3>Recorrido de estados</h3><ul class="linea">'+fe.map(function(c){return '<li>'+(c==='_bne_previa'?'Bodega no entrega (primera visita)':NOMF[c])+'<br><small>'+fFH(P(r[c]))+'</small></li>'}).join('')+'</ul></section>'
-  +'<section><h3>Seguimiento y anotaciones</h3>'+(g.hist.length?'<ul class="linea">'+g.hist.slice().reverse().map(function(e){
+  var h='<div class="dt"><div><h2>Guía '+E(g.guia)+'</h2>'+chip(g.gestion)+chEst(g)+(g.conNov&&g.nov!==g.est?chip(g.nov,'av'):'')+(g.cumple==null?'':chCum(g))+(g.vers.length>1?chip(g.vers.length+' registros','av'):'')+'</div><button class="b s" data-a="cerrar">Cerrar</button><div class="ftabs" role="tablist">'+[['res','Resumen'],['cli','Cliente'],['rec','Recorrido'+(g.vers.length>1?' ('+g.vers.length+')':'')],['seg','Seguimiento'+(g.hist.length?' ('+g.hist.length+')':'')],['dat','Toda la data']].map(function(x){return '<button role="tab" data-a="ftab" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div></div><div class="dc">'+al
+  +'<section data-ft="res"><h3>Tiempo de entrega</h3>'+dl([['El conteo parte de',g.origen+': '+fFH(g.ini)],['Arranca el reloj',fFH(g.reloj)],['Vence',fFH(g.vence)],['Cierre',g.fin!=null?fFH(g.fin):'Sin cerrar'],['Horas hábiles',g.h!=null?hrs(g.h):'No aplica'],['Días vencidos',nDias(g.dias)],['Fecha del servicio',g.fg!=null?fF(g.fg)+' '+iso(g.fg).slice(0,4):''],['Corte',g.fg!=null?nSem(lunes(g.fg)):'']])+(g.liberada?'<p class="nota">El cliente liberó la guía: esta visita no cuenta para el performance.</p>':g.est==='Bodega no entrega'&&S.cfg.bne==='no'?'<p class="nota">Bodega no entrega no cuenta para el performance.</p>':'')+'</section>'
+  +'<section data-ft="res"><h3>Novedad</h3>'+dl([['Novedad',g.nov||'Sin registrar'],['Descripción',g.desc],['Unidades reportadas',g.unid],['Evidencias',fotos.map(function(x,i){return '<button class="lnk" data-a="foto" data-v="'+E(x)+'">Foto '+(i+1)+'</button>'}).join(' '),1]])+'</section>'
+  +'<section data-ft="cli"><h3>Cliente y entrega</h3>'+dl([['Cliente',r.Cliente],['Documento',r['Documento del Cliente']],['Teléfono',r['Telefono del cliente']],['Dirección',r.Direccion],['Ciudad',g.ciudad],['Conductor',r.Conductor],['Contenido',r.Contenido],['Cantidad',r.cantidad],['Valor declarado',+r['Valor declarado']?'$ '+num(Math.round(r['Valor declarado'])):'']])+'</section>'
+  +(g.vers.length>1?'<section data-ft="rec"><h3>Registros de esta guía en la plataforma ('+g.vers.length+')</h3><p class="nota">El informe usa el marcado: primero el finalizado y entregado, luego otro finalizado y por último el que sigue abierto. Entre iguales, el más reciente.</p><div class="rod"><table><thead><tr><th>Id</th><th>Estado</th><th>Novedad</th><th>Creado</th><th>Finalizado</th><th></th></tr></thead><tbody>'+g.vers.map(function(x){var u=x.Id?x.Id===r.Id:x['Fecha de creacion']===r['Fecha de creacion'];return '<tr'+(u?' class="usada"':'')+'><td>'+E(x.Id||'')+'</td><td>'+E(frase(x.Estado||''))+'</td><td>'+E(x.Novedad||'')+'</td><td class="nw">'+fFH(P(x['Fecha de creacion']))+'</td><td class="nw">'+(x.finalizado?fFH(P(x.finalizado)):'Sin finalizar')+'</td><td>'+(u?chip('En el informe','ok'):'')+'</td></tr>'}).join('')+'</tbody></table></div></section>':'')
+  +'<section data-ft="rec"><h3>Recorrido de estados</h3><ul class="linea">'+fe.map(function(c){return '<li>'+(c==='_bne_previa'?'Bodega no entrega (primera visita)':NOMF[c])+'<br><small>'+fFH(P(r[c]))+'</small></li>'}).join('')+'</ul></section>'
+  +'<section data-ft="seg"><h3>Seguimiento y anotaciones</h3>'+(g.hist.length?'<ul class="linea">'+g.hist.slice().reverse().map(function(e){
     return '<li><span class="'+(e.anulado?'anulado':'')+'"><b>'+E(e.tipo)+(e.estado?': '+E(e.estado):'')+'</b>'+(e.motivo?', '+E(e.motivo):'')+(+e.valor?', $ '+num(e.valor):'')+(e.nota?'<br>'+E(e.nota).replace(/https?:[^\s<]+/g,function(u){return '<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+u+'</a>'}):'')+'</span><br><small>'+fFH(P(e.fecha))+(e.responsable?', '+E(e.responsable):'')+(editable()?'. Registró '+E(e.usuario||'sin usuario')+' el '+fFH(P(e.registro))+(e.visible==='no'?'. Nota interna':''):'')+'</small>'
     +(editable()&&!e.anulado?' <button class="lnk" data-a="anular" data-v="'+E(e.id)+'" data-g="'+E(g.guia)+'">Anular</button>':'')+'</li>'}).join('')+'</ul>':'<p class="nota">Sin registros.</p>')+'</section>'
-  +(editable()?'<section id="registro"><h3>Registrar</h3>'+formulario([g.guia],tipo||sugerido(g))+'</section>':'')
-  +'<section><h3>Toda la información de la data</h3>'+dl(colsUtiles().filter(function(c){return r[c]&&c!=='link de imagenes'}).map(function(c){return [NOMF[c]||c,r[c]]}))+'</section></div>';
-  d.innerHTML=h;if(!d.open)d.showModal();d.scrollTop=0;
+  +(editable()?'<section id="registro" data-ft="seg"><h3>Registrar</h3>'+formulario([g.guia],tipo||sugerido(g))+'</section>':'')
+  +'<section data-ft="dat"><h3>Toda la información de la data</h3>'+dl(colsUtiles().filter(function(c){return r[c]&&c!=='link de imagenes'}).map(function(c){return [NOMF[c]||c,r[c]]}))+'</section></div>';
+  d.innerHTML=h;verFt(ft);if(!d.open)d.showModal();d.scrollTop=0;
   if(tipo&&$('#registro'))$('#registro').scrollIntoView();
+}
+function verFt(k){
+  S.ftab=k;$$('#lado [data-ft]').forEach(function(s){s.hidden=s.dataset.ft!==k});
+  $$('#lado .ftabs button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.v===k)});
 }
 function sugerido(g){return g.est==='Devolución'?'Devolución':invAbierta(g)?'Investigación':g.est==='Bodega no entrega'?'Bodega no entrega':g.cumple===false?'Justificación':g.conNov||g.est==='Validación'?'Novedad':'Nota'}
 function formulario(guias,tipo){
   var c=CASOS[tipo],g=guias.length===1&&PORGUIA[guias[0]],u=g&&g.casos[tipo]||{};
+  var def=tipo==='Novedad'&&guias.every(function(x){var y=PORGUIA[x];return y&&y.est==='Validación'})?'Justificada':'';
   var o=function(l,s){return l.map(function(x){return '<option'+(x===s?' selected':'')+'>'+E(x)+'</option>'}).join('')};
   return '<form class="form" data-f="caso" data-g="'+E(guias.join(','))+'"><label class="campo">Tipo de registro<select name="tipo">'+o(Object.keys(CASOS),tipo)+'</select></label>'
-  +(c.est.length?'<label class="campo">Estado<select name="estado">'+o(c.est,u.estado)+'</select></label>':'')
+  +(c.est.length?'<label class="campo">Estado<select name="estado">'+o(c.est,u.estado||def)+'</select></label>':'')
   +'<label class="campo">'+(tipo==='Bodega no entrega'?'Fecha (en liberadas, la del nuevo proceso)':'Fecha del hecho')+'<input type="datetime-local" name="fecha" required value="'+isoh(ahora()).slice(0,16).replace(' ','T')+'"></label>'
   +'<label class="campo">'+(tipo==='Devolución'?'Quién la realizó':'Responsable')+'<input name="responsable" maxlength="80" value="'+E(u.responsable||S.resp||'')+'"></label>'
   +(c.mot.length?'<label class="campo">'+(tipo==='Siniestro'?'Tipo de siniestro':tipo==='Devolución'?'Por qué se devuelve':'Motivo')+'<input name="motivo" list="motivos" maxlength="160" value="'+E(u.motivo||'')+'"'+(tipo==='Siniestro'||tipo==='Devolución'||tipo==='Justificación'?' required':'')+'><datalist id="motivos">'+c.mot.map(function(x){return '<option value="'+E(x)+'">'}).join('')+'</datalist></label>':'')
@@ -1064,6 +1113,7 @@ var ACC={
   serie:function(b){S.serie=b.dataset.v;pintar()},
   ciudad:function(b){S.f.ciudad=S.f.ciudad===b.dataset.v?'':b.dataset.v;pintar()},
   gestion:function(b){S.f.gestion=S.f.gestion===b.dataset.v?'':b.dataset.v;pintar()},
+  ftab:function(b){verFt(b.dataset.v);$('#lado').scrollTop=0},
   guia:function(b){$('#hal').hidden=true;ficha(b.dataset.v,b.dataset.t)},
   cerrar:function(b){b.closest('dialog').close()},
   subir:dialogoSubir,copia:function(){if(G.length)dialogoCopia();else aviso('Primero sube la data',1)},confirmar:confirmarCarga,
@@ -1124,6 +1174,9 @@ function eventosPantalla(){
       (S.modo==='sheets'?servidor('guardarConfig',S.cfg).then(function(r){S.version=r.version}):guardarLocal()).then(function(){calcular();pintar();consulta();aviso('Reglas guardadas y guías recalculadas')},function(x){S.cfg=ant;aviso(x.message,1)});
     }
   });
+  document.addEventListener('pointerdown',function(e){var h=e.target.closest('[data-rz]');if(h){e.preventDefault();iniciarAncho(h,e)}});
+  document.addEventListener('dblclick',function(e){var h=e.target.closest('[data-rz]');if(h)restablecerAnchos(h.dataset.rz)});
+  document.addEventListener('mouseover',function(e){var c=e.target.closest&&e.target.closest('td .c');if(c&&!c.title&&c.scrollWidth>c.clientWidth+1)c.title=c.textContent});
   document.addEventListener('mousemove',function(e){
     var t=e.target.closest&&e.target.closest('[data-tip]'),d=$('#tip');
     if(!t){d.style.display='none';return}
