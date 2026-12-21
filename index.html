@@ -153,6 +153,16 @@ dialog.lado::backdrop{background:#12261e99}
 .comp th.num{white-space:normal}
 @media(max-width:620px){.logos{gap:10px}.logos .lb{height:17px}.logos .lq{height:25px}}
 .usada td{background:#e3f1e9;font-weight:600}
+.lab{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:600;position:relative}
+.multi summary{list-style:none;cursor:pointer;border-radius:8px;background:#fff;padding:8px 30px 8px 10px;min-width:170px;font-size:14px;font-weight:400;position:relative;white-space:nowrap}
+.multi summary::-webkit-details-marker{display:none}
+.multi summary:after{content:"";position:absolute;right:12px;top:14px;border:5px solid transparent;border-top-color:var(--tinta2)}
+.multi .pop{position:absolute;z-index:40;top:100%;left:0;margin-top:4px;background:#fff;border-radius:10px;box-shadow:0 8px 24px #12261e40;padding:8px;min-width:230px;max-height:320px;overflow:auto}
+.multi .pop label{display:flex;gap:9px;align-items:center;padding:7px 8px;border-radius:6px;font-weight:400;font-size:14px;cursor:pointer;white-space:nowrap}
+.multi .pop label:hover{background:var(--v1)}.multi .pop label:first-child{border-bottom:1px solid var(--linea);margin-bottom:4px;font-weight:600}
+@media(max-width:620px){.lab{flex:1}.multi summary{min-width:0}}
+.filtros .multi .pop label{flex-direction:row;align-items:center;gap:9px;font-size:14px}
+.multi .pop input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--v7)}
 </style>
 </head>
 <body>
@@ -320,7 +330,10 @@ function calcular(){
 
 /* ===== 3. Filtros e indicadores ===== */
 function enLugar(g){return(!S.f.ciudad||g.ciudad===S.f.ciudad)&&(!S.f.gestion||g.gestion===S.f.gestion)}
-function enFecha(t){return t!=null&&(S.f.sem?lunes(t)===+S.f.sem:!S.f.mes||mesDe(t)===S.f.mes)}
+/* S.f.sem guarda una o varias semanas (sus lunes) separadas por coma */
+function semsSel(){return String(S.f.sem||'').split(',').filter(Boolean).map(Number)}
+function mesFiltro(){var s=semsSel();return S.f.mes||(s.length?mesDe(Math.min.apply(null,s)+6*DIA):'')}
+function enFecha(t){var s=semsSel();return t!=null&&(s.length?s.indexOf(lunes(t))>=0:!S.f.mes||mesDe(t)===S.f.mes)}
 function lugar(){return G.filter(enLugar)}
 function periodo(){return G.filter(function(g){return enLugar(g)&&enFecha(g.fg)})}
 function gestionadas(l){return l.filter(function(g){return g.est!=='Validación'&&g.est!=='Cancelada'})}
@@ -340,7 +353,7 @@ function mesCompleto(m){return !S.meses||S.meses.indexOf(m)>=0}
 function semCompleta(s){return !S.sems||S.sems.indexOf(+s)>=0}
 function mesesHay(){return Object.keys(grupos(G.filter(function(g){return g.fg!=null}),function(g){return mesDe(g.fg)})).filter(mesCompleto).sort().reverse()}
 function semanasHay(mes){var m={};G.forEach(function(g){if(g.fg!=null&&(!mes||mesDe(g.fg)===mes))m[lunes(g.fg)]=1});return Object.keys(m).map(Number).filter(semCompleta).sort(function(a,b){return b-a})}
-function nPeriodo(){return S.f.sem?'Corte del '+nSem(+S.f.sem):S.f.mes?frase(nMes(S.f.mes)):'Todo el histórico'}
+function nPeriodo(){var s=semsSel().sort(function(a,b){return a-b});return s.length===1?'Corte del '+nSem(s[0]):s.length?s.length+' cortes: '+s.map(nSem).join(', '):S.f.mes?frase(nMes(S.f.mes)):'Todo el histórico'}
 function nLugar(){return [S.f.ciudad,S.f.gestion&&(S.f.gestion==='Tienda'?'tiendas':'gestión general')].filter(Boolean).join(', ')}
 
 /* ===== 4. Leer el archivo CSV ===== */
@@ -605,16 +618,16 @@ var TABS=[
  ['novedades','Novedades',function(){return periodo().filter(function(g){return g.conNov}).length}],
  ['bne','Bodega no entrega',function(){return listaBNE().length}],
  ['devoluciones','Devoluciones',function(){return listaDev().filter(function(g){return !g.casos['Devolución']||abierto(g,'Devolución')}).length},1],
- ['siniestros','Siniestros',function(){return lugar().filter(function(g){return abierto(g,'Siniestro')}).length},1],
- ['investigacion','Investigación',function(){return lugar().filter(invAbierta).length},1],
- ['validacion','Validación',function(){return lugar().filter(function(g){return g.est==='Validación'}).length},1],
+ ['siniestros','Siniestros',function(){return periodo().filter(function(g){return abierto(g,'Siniestro')}).length},1],
+ ['investigacion','Investigación',function(){return periodo().filter(invAbierta).length},1],
+ ['validacion','Validación',function(){return periodo().filter(function(g){return g.est==='Validación'}).length},1],
  ['detalle','Detalle'],['historial','Historial'],['config','Configuración']];
 function tabsVisibles(){return TABS.filter(function(t){return editable()||(t[0]!=='config'&&t[0]!=='historial'&&(t[0]!=='validacion'||S.conVal))})}
 function listaBNE(){return lugar().filter(function(g){return g.fbne!=null&&enFecha(g.pbne)})}
-function listaDev(){return lugar().filter(function(g){return g.est==='Devolución'||g.casos['Devolución']})}
+function listaDev(){return periodo().filter(function(g){return g.est==='Devolución'||g.casos['Devolución']})}
 function invAbierta(g){return g.casos['Investigación']?abierto(g,'Investigación'):g.est==='Investigación'}
 function conEstado(l,t,e){return l.filter(function(g){return g.casos[t]&&g.casos[t].estado===e}).length}
-var SIEMPRE='Muestra todos los casos, sin importar el mes o el corte elegido.';
+var SIEMPRE='Según el mes, los cortes, la ciudad y la gestión elegidos (por la columna Fecha).';
 var VER={};
 var CEST={'Entregada':'var(--ok)','Bodega no entrega':'var(--morado)','Investigación':'var(--ambar)','Devolución':'var(--azul)','Validación':'var(--no)','Cancelada':'#7a877f'};
 var CGEN='var(--azul)',CTIE='var(--naranja)',LEYG='<div class="ley"><span><i style="background:var(--azul)"></i>General</span><span><i style="background:var(--naranja)"></i>Tiendas</span></div><br>';
@@ -631,12 +644,12 @@ VER.resumen=function(){
   +'<section class="caja"><div class="cab"><div><h2>'+num(m.n)+' guías gestionadas</h2><p>Entregadas en total: '+num(m.ent)+(m.par?' ('+num(m.sin)+' sin novedad más '+num(m.par)+' parciales)':'')+'. Con novedad: '+num(m.nov)+(S.f.sem?'. Acumulado del mes: '+num(medir(delMes()).n)+' gestionadas':'')+'.</p></div></div>'+reparto(m)+'</section></div>';
   h+=caja('Gestiones por '+{dia:'día',sem:'semana',mes:'mes'}[S.serie],S.serie==='dia'?'Las franjas grises son domingos y festivos. Pasa el cursor para ver el cumplimiento de cada día.':'Incluye todo el histórico de la ciudad y la gestión elegidas.','<div id="serie"></div>',
     '<div class="seg">'+[['dia','Día'],['sem','Semana'],['mes','Mes']].map(function(x){return '<button data-a="serie" data-v="'+x[0]+'" aria-pressed="'+(S.serie===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>');
-  var ss=semanasHay(S.f.mes).reverse(),lg=lugar(),mes=S.f.mes;
+  var ss=semanasHay(S.f.mes).reverse(),lg=lugar(),mes=S.f.mes,el=semsSel();
   var partido=mes?ss.map(function(s){
     var a=gestionadas(lg.filter(function(g){return g.fg!=null&&lunes(g.fg)===s&&mesDe(g.fg)!==mes})).length;
     return a?'El corte '+nSem(s)+' incluye '+num(a)+' gestiones de otro mes; el acumulado no las suma.':'';
   }).filter(Boolean).join(' '):'';
-  h+=caja('Cortes semanales y acumulado','Cada corte va de lunes a domingo, según la columna Fecha de la data. '+partido,tablaMed('Corte',ss.map(function(s){return [nSem(s),medir(lg.filter(function(g){return g.fg!=null&&lunes(g.fg)===s}))]}),['Acumulado '+(mes?nMes(mes):'total'),medir(mes?delMes():lg)]));
+  h+=caja('Cortes semanales y acumulado','Cada corte va de lunes a domingo, según la columna Fecha de la data. '+partido,tablaMed('Corte',ss.map(function(s){return [nSem(s),medir(lg.filter(function(g){return g.fg!=null&&lunes(g.fg)===s}))]}).concat(el.length>1?[['Semanas elegidas ('+el.length+')',medir(periodo())]]:[]),['Acumulado '+(mes?nMes(mes):'total'),medir(mes?delMes():lg)]));
   h+='<div class="dos">'+caja('Cumplimiento por ciudad','El largo es la cantidad de entregas; el número, el performance. Toca una ciudad para filtrar.',LEY+medBarras(c,porN(c),'ciudad'))
   +caja('General y tiendas','Tienda: canal NL o cliente oBoticario. El resto es gestión general.',LEY+medBarras(t,porN(t),'gestion')+'<br>'+['General','Tienda'].filter(function(k){return t[k]}).map(function(k){
     var x=medir(t[k]);return '<p class="nota"><b>'+k+':</b> '+num(x.n)+' gestionadas, '+num(x.ent)+' entregadas, '+num(x.bne)+' en bodega no entrega, promedio '+hrs(x.prom)+'.</p>'}).join(''))
@@ -644,12 +657,12 @@ VER.resumen=function(){
   return h;
 };
 function delMes(){
-  var mes=S.f.mes||(S.f.sem?mesDe(+S.f.sem+6*DIA):'');
+  var mes=mesFiltro();
   return lugar().filter(function(g){return g.fg!=null&&(!mes||mesDe(g.fg)===mes)});
 }
 function anterior(){
-  if(!S.f.sem&&!S.f.mes)return null;
-  var s=+S.f.sem-7*DIA,k='';
+  var ss=semsSel();if(ss.length>1||!ss.length&&!S.f.mes)return null;
+  var s=ss[0]-7*DIA,k='';
   if(S.f.sem&&!semCompleta(s))return null;
   if(!S.f.sem){var y=+S.f.mes.slice(0,4),q=+S.f.mes.slice(5)-1;if(!q){q=12;y--}k=y+'-'+dos(q);if(!mesCompleto(k))return null}
   var l=lugar().filter(function(g){return g.fg!=null&&(k?mesDe(g.fg)===k:lunes(g.fg)===s)});
@@ -738,7 +751,7 @@ VER.devoluciones=function(){
 };
 
 VER.siniestros=function(){
-  var T='Siniestro',l=lugar().filter(function(g){return g.casos[T]}),m=grupos(l,function(g){return g.casos[T].motivo||'Sin clasificar'});
+  var T='Siniestro',l=periodo().filter(function(g){return g.casos[T]}),m=grupos(l,function(g){return g.casos[T].motivo||'Sin clasificar'});
   function valor(g){return +g.casos[T].valor||0}
   var val=l.reduce(function(s,g){return s+(g.casos[T].estado==='Descartado'?0:valor(g))},0);
   return tira([fic('Siniestros',num(l.length)),fic('Abiertos',num(l.filter(function(g){return abierto(g,T)}).length)),fic('Valor',val?'$ '+num(val):'—','Sin los descartados')].concat(porN(m).map(function(k){return fic(E(k),num(m[k].length))})))
@@ -747,7 +760,7 @@ VER.siniestros=function(){
 };
 
 VER.investigacion=function(){
-  var T='Investigación',l=lugar().filter(function(g){return g.est===T||g.casos[T]||P(g.r.investigacion)!=null}),a=l.filter(invAbierta),c=l.filter(function(g){return !invAbierta(g)});
+  var T='Investigación',l=periodo().filter(function(g){return g.est===T||g.casos[T]||P(g.r.investigacion)!=null}),a=l.filter(invAbierta),c=l.filter(function(g){return !invAbierta(g)});
   function entro(g){return P(g.r.investigacion)||(g.iniCaso[T]?P(g.iniCaso[T].fecha):null)}
   var cs=[CO.guia,CO.ges,CO.cli,CO.ciu,CO.est,cFecha('Entró a investigación',entro)];
   return tira([fic('Abiertas',num(a.length)),fic('Cerradas',num(c.length),'Pasaron por investigación')])
@@ -758,7 +771,7 @@ VER.investigacion=function(){
 };
 
 VER.validacion=function(){
-  var T='Novedad',l=lugar().filter(function(g){return g.est==='Validación'}),r=lugar().filter(function(g){return g.alertas.length});
+  var T='Novedad',l=periodo().filter(function(g){return g.est==='Validación'}),r=periodo().filter(function(g){return g.alertas.length});
   return caja('Servicios que siguen abiertos',SIEMPRE+' Ningún servicio debería quedar en asignado, no asignado, llegada o similares. No entran al performance.',
     tabla('va',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.cre,{n:'Días abierta',v:function(g){return Math.max(0,Math.floor((ahora()-P(g.r['Fecha de creacion']))/DIA))},c:'num'},CO.con,cCaso(T,'Seguimiento'),cDato(T,'nota','Detalle','largo'),cAcc(T)],l,{o:5,sel:T,vacio:'No hay servicios abiertos por validar.'}))
   +(editable()?caja('Guías con datos por revisar','Señales encontradas en las descripciones y fechas. No cambian ningún indicador y no salen en la copia del cliente.',
@@ -999,6 +1012,10 @@ function armazon(){
   +'<div class="marco"><nav id="nav" aria-label="Secciones"></nav><div class="cont"><div class="banda" id="banda"><div class="fila"><div><h1 id="tit">Informe de entregas Boticario</h1><p id="sub"></p></div><div class="filtros" id="fil"></div></div></div><main id="cuerpo"></main></div></div><dialog id="modal"></dialog><dialog id="lado" class="lado"></dialog><div id="tip"></div><div id="avisos" role="status"></div>';
   disposicion();
 }
+function multiSem(){
+  var s=semsSel(),hay=semanasHay(S.f.mes),txt=!s.length?'Acumulado':s.length===1?nSem(s[0]):s.length+' semanas';
+  return '<div class="lab">Corte de semana<details class="multi" id="msem"><summary>'+E(txt)+'</summary><div class="pop"><label><input type="checkbox" data-semchk value=""'+(s.length?'':' checked')+'> Acumulado (todas)</label>'+hay.map(function(w){return '<label><input type="checkbox" data-semchk value="'+w+'"'+(s.indexOf(w)>=0?' checked':'')+'> '+nSem(w)+'</label>'}).join('')+(hay.length?'':'<p class="nota">Sin semanas</p>')+'</div></details></div>';
+}
 function disposicion(){
   $('.marco').classList.toggle('angosto',!S.lado);$('#bm').setAttribute('aria-expanded',!!S.lado);
   $('#banda').hidden=!!S.sinFil;$('#bf').setAttribute('aria-expanded',!S.sinFil);
@@ -1012,13 +1029,13 @@ function estadoConex(){
 }
 function pintar(){
   var f=S.f;
-  if(f.sem&&semanasHay(f.mes).indexOf(+f.sem)<0)f.sem='';
+  var hay=semanasHay(f.mes);f.sem=semsSel().filter(function(s){return hay.indexOf(s)>=0}).join(',');
   document.body.classList.remove('fijo');
   $('#sub').textContent=nPeriodo()+(nLugar()?', '+nLugar():'');disposicion();
   $('#ed').innerHTML=editable()?bt('subir','subir','Subir data')+bt('copia','copia','Copia cliente'):'';
   var sel=function(k,t,o){return '<label>'+t+'<select data-fil="'+k+'">'+o+'</select></label>'};
   $('#fil').innerHTML=sel('mes','Mes',(S.meses?'':'<option value="">Todos</option>')+mesesHay().map(function(m){return '<option value="'+m+'"'+(m===f.mes?' selected':'')+'>'+E(frase(nMes(m)))+'</option>'}).join(''))
-  +sel('sem','Corte de semana','<option value="">Acumulado</option>'+semanasHay(f.mes).map(function(s){return '<option value="'+s+'"'+(+f.sem===s?' selected':'')+'>'+nSem(s)+'</option>'}).join(''))+sel('ciudad','Ciudad',opCiudad(f.ciudad))+sel('gestion','Gestión',opGestion(f.gestion));
+  +multiSem()+sel('ciudad','Ciudad',opCiudad(f.ciudad))+sel('gestion','Gestión',opGestion(f.gestion));
   var tv=tabsVisibles();if(!tv.some(function(t){return t[0]===S.tab}))S.tab='resumen';
   $('#nav').innerHTML=tv.map(function(t){var n=t[2]?t[2]():0;return '<button data-a="tab" data-v="'+t[0]+'" title="'+t[1]+'"'+(t[0]===S.tab?' aria-current="page"':'')+'>'+ic(t[0])+'<span>'+t[1]+'</span>'+(n?'<b class="'+(t[3]?'al':'')+'">'+num(n)+'</b>':'')+'</button>'}).join('')+'<div class="conex" id="con"></div>';
   estadoConex();
@@ -1073,10 +1090,12 @@ function eventosPantalla(){
     if(PR.on&&e.target.closest('#lienzo')){moverDia(e.clientX<innerWidth/3?-1:1);return}
     if(e.target.tagName==='DIALOG')e.target.close();
     if(!e.target.closest('.busca'))$('#hal').hidden=true;
+    var ms=$('#msem');if(ms&&ms.open&&!e.target.closest('#msem'))ms.open=false;
   });
   document.addEventListener('change',function(e){
     var t=e.target,d=t.dataset;
-    if(d.fil){S.f[d.fil]=t.value;if(d.fil==='mes')S.f.sem='';pintar();$('[data-fil='+d.fil+']').focus()}
+    if(d.semchk!==undefined){var v=semsSel().filter(function(s){return s!==+t.value});if(t.checked)v.push(+t.value);if(t.value==='')v=[];S.f.sem=v.sort(function(a,b){return b-a}).join(',');pintar();var x=$('#msem');x.open=true;$('input[value="'+t.value+'"]',x).focus()}
+    else if(d.fil){S.f[d.fil]=t.value;if(d.fil==='mes')S.f.sem='';pintar();$('[data-fil='+d.fil+']').focus()}
     else if(d.sg){var s=TB[d.sg].sel;if(t.checked)s[t.value]=1;else delete s[t.value];marcarSel(d.sg)}
     else if(d.st){$$('[data-sg="'+d.st+'"]').forEach(function(c){c.checked=t.checked;if(t.checked)TB[d.st].sel[c.value]=1;else delete TB[d.st].sel[c.value]});marcarSel(d.st)}
     else if(t.name==='tipo'&&t.form&&t.form.dataset.f==='caso'){var f=t.form,p=f.parentNode;f.outerHTML=formulario(f.dataset.g.split(','),t.value);$('[name=tipo]',p).focus()}
@@ -1144,8 +1163,8 @@ function diapositivas(){
     dif==null?'':(dif>=0?'Sube ':'Baja ')+Math.abs(dif).toFixed(1).replace('.',',')+' puntos frente a '+ant.n+' ('+pct(ant.m.perf)+')');
   var d=ptsDia(l),mx=d.slice().sort(function(a,b){return b.y-a.y})[0];
   if(d.length>1)pon('El día con más gestiones fue el '+mx.x+', con '+num(mx.y),linea(d,1160,430),'Las franjas grises son domingos y festivos.');
-  var ss=semanasHay(S.f.mes||(S.f.sem?mesDe(+S.f.sem+6*DIA):'')).reverse().slice(-8),lg=lugar();
-  if(ss.length>1)pon('Así va cada corte semanal',tablaMed('Corte',ss.map(function(x){return [nSem(x),medir(lg.filter(function(g){return g.fg!=null&&lunes(g.fg)===x}))]}),['Acumulado '+(S.f.mes||S.f.sem?nMes(S.f.mes||mesDe(+S.f.sem+6*DIA)):'total'),medir(delMes())]),'Cada corte va de lunes a domingo.');
+  var ss=semanasHay(mesFiltro()).reverse().slice(-8),lg=lugar();
+  if(ss.length>1)pon('Así va cada corte semanal',tablaMed('Corte',ss.map(function(x){return [nSem(x),medir(lg.filter(function(g){return g.fg!=null&&lunes(g.fg)===x}))]}),['Acumulado '+(mesFiltro()?nMes(mesFiltro()):'total'),medir(delMes())]),'Cada corte va de lunes a domingo.');
   if(cs.length>1){
     var peor=cs.filter(function(k){return medir(c[k]).ind>=5}).sort(function(a,b){return medir(c[a]).perf-medir(c[b]).perf})[0];
     pon(peor&&medir(c[peor]).perf<1?E(peor)+' es la ciudad por reforzar, con '+pct(medir(c[peor]).perf):'Cumplimiento por ciudad',LEY+medBarras(c,cs),'El largo es la cantidad de entregas; el número, el performance.');
@@ -1160,7 +1179,7 @@ function diapositivas(){
     var bt0=nov.filter(function(g){return g.est==='Bodega no entrega'}),b=bt0.slice(0,8),nn=grupos(nov,function(g){return g.nov});
     pon(num(nov.length)+(nov.length===1?' guía tuvo':' guías tuvieron')+' novedad','<div class="dos"><div><h3>Por novedad</h3>'+conteo(nn,porN(nn),'var(--morado)')+'</div><div><h3>Bodega no entrega</h3>'+(b.length?'<table><tbody>'+b.map(function(g){return '<tr><td>'+E(g.guia)+'</td><td>'+E(g.ciudad)+'</td><td>'+E(g.desc.slice(0,70))+'</td></tr>'}).join('')+'</tbody></table>'+(bt0.length>8?'<p class="nota">Y '+(bt0.length-8)+' más en la pestaña Bodega no entrega.</p>':''):'<p>Ninguna.</p>')+'</div></div>');
   }
-  var dv=listaDev(),si=lugar().filter(function(g){return g.casos.Siniestro}),iv=lugar().filter(invAbierta),ab=dv.filter(function(g){return !g.casos['Devolución']||abierto(g,'Devolución')}).length;
+  var dv=listaDev(),si=periodo().filter(function(g){return g.casos.Siniestro}),iv=periodo().filter(invAbierta),ab=dv.filter(function(g){return !g.casos['Devolución']||abierto(g,'Devolución')}).length;
   var filas=dv.map(function(g){return [g,'Devolución']}).concat(si.map(function(g){return [g,'Siniestro']}),iv.map(function(g){return [g,'Investigación']})).slice(0,9);
   if(filas.length)pon('Casos en seguimiento','<div class="gran">'+fic('Devoluciones abiertas',num(ab),'','z')+fic('Siniestros',num(si.length),'','r')+fic('Investigaciones abiertas',num(iv.length),'','a')+'</div><table><thead><tr><th>Guía</th><th>Ciudad</th><th>Caso</th><th>Estado</th><th>Motivo</th></tr></thead><tbody>'+filas.map(function(x){var k=x[0].casos[x[1]];return '<tr><td>'+E(x[0].guia)+'</td><td>'+E(x[0].ciudad)+'</td><td>'+x[1]+'</td><td>'+E(k?k.estado:'Por registrar')+'</td><td>'+E(k?k.motivo:'')+'</td></tr>'}).join('')+'</tbody></table>');
   return s;
