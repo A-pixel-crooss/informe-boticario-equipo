@@ -814,9 +814,9 @@ VER.validacion=function(){
   var dias={n:'Días abierta',v:function(g){return Math.max(0,Math.floor((ahora()-P(g.r['Fecha de creacion']))/DIA))},c:'num'};
   return tira([fic('Abiertas en la data',num(l.length),'','z'),fic('Por gestionar',num(pe.length),'Sin justificar','r'),fic('Justificadas o cerradas',num(ju.length),l.length?pct(ju.length/l.length)+' del barrido':'','v')])
   +caja('Por gestionar',SIEMPRE+' Servicios en asignado, no asignado, llegada o similares que nadie ha justificado. Marca varias para justificarlas juntas.',
-    tabla('va',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.cre,dias,CO.con,cCaso(T,'Seguimiento'),cDato(T,'nota','Detalle','largo'),cAcc(T)],pe,{o:5,sel:T,vacio:'Todo está justificado. Buen barrido.'}))
+    tabla('va',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,CO.cre,dias,CO.con,cCaso(T,'Seguimiento'),cDato(T,'nota','Detalle','largo'),cAcc(T)],pe,{o:5,sel:T,vacio:l.length?'Todo está justificado. Buen barrido.':'No hay servicios abiertos con Fecha en esta selección ('+nPeriodo()+').'}))
   +caja('Justificadas o cerradas','Ya tienen explicación. Siguen fuera del performance hasta que la data las traiga finalizadas; entonces salen solas de esta pestaña.',
-    tabla('vj',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,dias,cCaso(T,'Estado'),cDato(T,'motivo','Motivo','largo'),cDato(T,'fecha','Fecha'),cDato(T,'responsable','Responsable'),cDato(T,'nota','Detalle','largo'),cDato(T,'usuario','Registró'),cAcc(T)],ju,{o:8,d:-1,sel:T,vacio:'Todavía no hay servicios justificados en esta selección.'}))
+    tabla('vj',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,dias,cCaso(T,'Estado'),cDato(T,'motivo','Motivo','largo'),cDato(T,'fecha','Fecha'),cDato(T,'responsable','Responsable'),cDato(T,'nota','Detalle','largo'),cDato(T,'usuario','Registró'),cAcc(T)],ju,{o:9,d:-1,sel:T,vacio:'Todavía no hay servicios justificados en esta selección.'}))
   +(editable()?caja('Guías con datos por revisar','Señales encontradas en las descripciones y fechas. No cambian ningún indicador y no salen en la copia del cliente.',
     tabla('al',[CO.guia,CO.ges,CO.ciu,CO.est,CO.nov,CO.des,{n:'Qué revisar',v:function(g){return g.alertas.join('. ')},c:'largo'},CO.fin,cCaso(T,'Seguimiento'),cAcc(T)],r,{o:6,sel:T,vacio:'No hay datos por revisar.'})):'');
 };
