@@ -808,10 +808,10 @@ VER.investigacion=function(){
     tabla('ic',cs.concat([CO.fin,CO.hor,CO.cum,cCaso(T,'Gestión'),cCaso('Devolución'),cDato(T,'nota','Detalle','largo'),cAcc(T)]),c,{o:5,d:-1,vacio:'Ninguna guía ha salido de investigación.'}));
 };
 
-function justificada(g){return !!g.casos.Novedad&&!abierto(g,'Novedad')}
+function justificada(g){var j=g.casos['Justificación'];return (!!g.casos.Novedad&&!abierto(g,'Novedad'))||(!!j&&j.estado==='Aceptada')}
 function porValidar(){return periodo().filter(function(g){return g.est==='Validación'&&!justificada(g)})}
 VER.validacion=function(){
-  var T='Novedad',l=periodo().filter(function(g){return g.est==='Validación'}),pe=l.filter(function(g){return !justificada(g)}),ju=l.filter(justificada),r=periodo().filter(function(g){return g.alertas.length});
+  var T='Novedad',l=periodo().filter(function(g){return g.est==='Validación'}),pe=l.filter(function(g){return !justificada(g)}),ju=l.filter(justificada),ra=periodo().filter(function(g){return g.alertas.length&&g.est!=='Validación'}),r=ra.filter(function(g){return !justificada(g)});
   var vf=S.vfil||'';
   var dias={n:'Días abierta',v:function(g){return Math.max(0,Math.floor((ahora()-P(g.r['Fecha de creacion']))/DIA))},c:'num'};
   return tira([fic('Abiertas en la data',num(l.length),'','z'),fic('Por gestionar',num(pe.length),'Sin justificar','r'),fic('Justificadas o cerradas',num(ju.length),l.length?pct(ju.length/l.length)+' del barrido':'','v')])
@@ -822,7 +822,7 @@ VER.validacion=function(){
     tabla('va',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,CO.cre,dias,CO.con,cCaso(T,'Seguimiento'),cDato(T,'nota','Detalle','largo'),cAcc(T)],pe,{o:5,sel:T,vacio:l.length?'Todo está justificado. Buen barrido.':'No hay servicios abiertos con Fecha en esta selección ('+nPeriodo()+').'})):'')
   +(vf==='ju'?caja('Justificadas o cerradas','Ya tienen explicación. Siguen fuera del performance hasta que la data las traiga finalizadas; entonces salen solas de esta pestaña.',
     tabla('vj',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,dias,cCaso(T,'Estado'),cDato(T,'motivo','Motivo','largo'),cDato(T,'fecha','Fecha'),cDato(T,'responsable','Responsable'),cDato(T,'nota','Detalle','largo'),cDato(T,'usuario','Registró'),cAcc(T)],ju,{o:9,d:-1,sel:T,vacio:'Todavía no hay servicios justificados en esta selección.'})):'')
-  +(editable()?caja('Guías con datos por revisar','Señales encontradas en las descripciones y fechas. No cambian ningún indicador y no salen en la copia del cliente.',
+  +(editable()?caja('Otras guías con datos por revisar','Ojo: estas guías ya están finalizadas, no son de las abiertas de arriba y no cambian los números de Validación. Son señales en descripciones y fechas para revisar; al registrarles una novedad cerrada o una justificación aceptada salen de esta lista'+(ra.length>r.length?' ('+num(ra.length-r.length)+' ya revisadas)':'')+'. No salen en la copia del cliente.',
     tabla('al',[CO.guia,CO.ges,CO.ciu,CO.est,CO.nov,CO.des,{n:'Qué revisar',v:function(g){return g.alertas.join('. ')},c:'largo'},CO.fin,cCaso(T,'Seguimiento'),cAcc(T)],r,{o:6,sel:T,vacio:'No hay datos por revisar.'})):'');
 };
 
