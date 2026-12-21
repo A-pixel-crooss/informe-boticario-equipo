@@ -175,6 +175,7 @@ body.arrastra{cursor:col-resize;user-select:none}
 .ftabs{flex-basis:100%;display:flex;gap:2px;overflow-x:auto;margin:6px -6px 0}
 .ftabs button{border:0;background:none;padding:9px 12px 10px;font-weight:600;color:var(--tinta2);border-bottom:3px solid transparent;white-space:nowrap;border-radius:6px 6px 0 0}
 .ftabs button:hover{background:var(--v1)}.ftabs [aria-selected=true]{color:var(--v9);border-bottom-color:var(--v7)}
+.seg.vfil{margin:0 0 14px;flex-wrap:wrap}.seg.vfil button{padding:8px 16px}.seg.vfil b{margin-left:6px;opacity:.85}
 </style>
 </head>
 <body>
@@ -811,12 +812,16 @@ function justificada(g){return !!g.casos.Novedad&&!abierto(g,'Novedad')}
 function porValidar(){return periodo().filter(function(g){return g.est==='Validación'&&!justificada(g)})}
 VER.validacion=function(){
   var T='Novedad',l=periodo().filter(function(g){return g.est==='Validación'}),pe=l.filter(function(g){return !justificada(g)}),ju=l.filter(justificada),r=periodo().filter(function(g){return g.alertas.length});
+  var vf=S.vfil||'';
   var dias={n:'Días abierta',v:function(g){return Math.max(0,Math.floor((ahora()-P(g.r['Fecha de creacion']))/DIA))},c:'num'};
   return tira([fic('Abiertas en la data',num(l.length),'','z'),fic('Por gestionar',num(pe.length),'Sin justificar','r'),fic('Justificadas o cerradas',num(ju.length),l.length?pct(ju.length/l.length)+' del barrido':'','v')])
-  +caja('Por gestionar',SIEMPRE+' Servicios en asignado, no asignado, llegada o similares que nadie ha justificado. Marca varias para justificarlas juntas.',
-    tabla('va',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,CO.cre,dias,CO.con,cCaso(T,'Seguimiento'),cDato(T,'nota','Detalle','largo'),cAcc(T)],pe,{o:5,sel:T,vacio:l.length?'Todo está justificado. Buen barrido.':'No hay servicios abiertos con Fecha en esta selección ('+nPeriodo()+').'}))
-  +caja('Justificadas o cerradas','Ya tienen explicación. Siguen fuera del performance hasta que la data las traiga finalizadas; entonces salen solas de esta pestaña.',
-    tabla('vj',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,dias,cCaso(T,'Estado'),cDato(T,'motivo','Motivo','largo'),cDato(T,'fecha','Fecha'),cDato(T,'responsable','Responsable'),cDato(T,'nota','Detalle','largo'),cDato(T,'usuario','Registró'),cAcc(T)],ju,{o:9,d:-1,sel:T,vacio:'Todavía no hay servicios justificados en esta selección.'}))
+  +'<div class="seg vfil" role="group" aria-label="Filtrar por gestión">'+[['','Abiertas en la data',l.length],['pe','Por gestionar',pe.length],['ju','Justificadas',ju.length]].map(function(x){return '<button data-a="vfil" data-v="'+x[0]+'" aria-pressed="'+(vf===x[0])+'">'+x[1]+' <b>'+num(x[2])+'</b></button>'}).join('')+'</div>'
+  +(vf===''?caja('Abiertas en la data',SIEMPRE+' Todos los servicios que la data trae sin finalizar, justificados o no. Marca varias para justificarlas juntas.',
+    tabla('vt',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,dias,{n:'Gestión',v:function(g){return justificada(g)?'Justificada':'Por gestionar'},h:function(g){return justificada(g)?chip('Justificada','ok'):chip('Por gestionar','no')}},cDato(T,'motivo','Motivo','largo'),cDato(T,'responsable','Responsable'),cDato(T,'nota','Detalle','largo'),CO.con,cAcc(T)],l,{o:5,sel:T,vacio:'No hay servicios abiertos con Fecha en esta selección ('+nPeriodo()+').'})):'')
+  +(vf==='pe'?caja('Por gestionar',SIEMPRE+' Servicios en asignado, no asignado, llegada o similares que nadie ha justificado. Marca varias para justificarlas juntas.',
+    tabla('va',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,CO.cre,dias,CO.con,cCaso(T,'Seguimiento'),cDato(T,'nota','Detalle','largo'),cAcc(T)],pe,{o:5,sel:T,vacio:l.length?'Todo está justificado. Buen barrido.':'No hay servicios abiertos con Fecha en esta selección ('+nPeriodo()+').'})):'')
+  +(vf==='ju'?caja('Justificadas o cerradas','Ya tienen explicación. Siguen fuera del performance hasta que la data las traiga finalizadas; entonces salen solas de esta pestaña.',
+    tabla('vj',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,dias,cCaso(T,'Estado'),cDato(T,'motivo','Motivo','largo'),cDato(T,'fecha','Fecha'),cDato(T,'responsable','Responsable'),cDato(T,'nota','Detalle','largo'),cDato(T,'usuario','Registró'),cAcc(T)],ju,{o:9,d:-1,sel:T,vacio:'Todavía no hay servicios justificados en esta selección.'})):'')
   +(editable()?caja('Guías con datos por revisar','Señales encontradas en las descripciones y fechas. No cambian ningún indicador y no salen en la copia del cliente.',
     tabla('al',[CO.guia,CO.ges,CO.ciu,CO.est,CO.nov,CO.des,{n:'Qué revisar',v:function(g){return g.alertas.join('. ')},c:'largo'},CO.fin,cCaso(T,'Seguimiento'),cAcc(T)],r,{o:6,sel:T,vacio:'No hay datos por revisar.'})):'');
 };
@@ -1110,6 +1115,7 @@ var ACC={
     var i=new Image();i.alt='Evidencia de entrega';i.className='foto';i.onload=function(){$('#ev').innerHTML='';$('#ev').appendChild(i)};
     i.onerror=function(){$('#ev').innerHTML='<p class="aviso">El servidor donde Quick guarda las fotos no permite verlas desde este enlace (responde acceso denegado). Consulta la foto en la plataforma de Quick con el número de guía.</p>'};i.src=b.dataset.v;
   },
+  vfil:function(b){S.vfil=b.dataset.v;pintar()},
   serie:function(b){S.serie=b.dataset.v;pintar()},
   ciudad:function(b){S.f.ciudad=S.f.ciudad===b.dataset.v?'':b.dataset.v;pintar()},
   gestion:function(b){S.f.gestion=S.f.gestion===b.dataset.v?'':b.dataset.v;pintar()},
