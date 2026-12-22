@@ -316,6 +316,8 @@ function calcular(){
     g.cumple=g.ind?g.h<=+S.cfg.promesa:null;
     g.dias=g.cumple===false?diasDespues(g.vence,g.fin):null;
     var j=c.u['Justificación'];g.just=j?j.estado:'';
+    /* Una justificación aceptada pasa la guía a Cumple; se guarda el resultado original */
+    g.noReal=g.cumple===false;g.porJust=g.noReal&&g.just==='Aceptada';if(g.porJust)g.cumple=true;
     /* Día, corte y mes salen de la columna Fecha del reporte; si viene vacía, del cierre o la creación */
     g.fg=P(r.Fecha);if(g.fg==null)g.fg=g.fin!=null?g.fin:cre;
     g.fbne=prev!=null?prev:bne?fechaBNE(r):null;
@@ -353,8 +355,8 @@ function gestionadas(l){return l.filter(function(g){return g.est!=='Validación'
 function medir(l){
   var a=gestionadas(l),i=a.filter(function(g){return g.ind}),o={n:a.length,ent:0,sin:0,par:0,otras:0,nov:0,bne:0,ok:0,no:0,just:0,h:0,total:l.length};
   a.forEach(function(g){if(g.est==='Entregada'){o.ent++;if(g.conNov)o.par++;else o.sin++}else if(g.est!=='Bodega no entrega')o.otras++;if(g.conNov)o.nov++;if(g.est==='Bodega no entrega')o.bne++});
-  i.forEach(function(g){o.h+=g.h;if(g.cumple)o.ok++;else{o.no++;if(g.just==='Aceptada')o.just++}});
-  o.ind=i.length;o.perf=i.length?o.ok/i.length:null;o.aj=i.length?(o.ok+o.just)/i.length:null;o.prom=i.length?o.h/i.length:null;
+  i.forEach(function(g){o.h+=g.h;if(g.cumple){o.ok++;if(g.porJust)o.just++}else o.no++});
+  o.ind=i.length;o.perf=i.length?o.ok/i.length:null;o.aj=i.length?(o.ok-o.just)/i.length:null;o.prom=i.length?o.h/i.length:null;
   return o;
 }
 function grupos(l,fn){var m={};l.forEach(function(g){var k=fn(g);(m[k]=m[k]||[]).push(g)});return m}
@@ -468,7 +470,7 @@ function nArchivo(p){return (p+' '+nPeriodo()+(nLugar()?' '+nLugar():'')).replac
 var EXTRA=['Gestión','Estado informe','Corte semana','Inicio de conteo','Origen del conteo','Arranca el reloj','Vence','Horas hábiles','Cumple promesa','Días vencidos','Justificación','Motivo justificación','Devolución','Motivo devolución','Siniestro','Investigación','Bodega no entrega','Registros en plataforma','Por revisar (interno)'];
 function extraDe(g){
   var c=g.casos,e=function(t,k){return c[t]?c[t][k||'estado']:''};
-  var fila=[g.gestion,g.est,g.fg==null?'':nSem(lunes(g.fg)),isoh(g.ini),g.origen||'',isoh(g.reloj),isoh(g.vence),g.h==null?'':Math.round(g.h*100)/100,g.cumple==null?'No aplica':g.cumple?'Sí':'No',g.dias==null?'':g.dias,g.just,e('Justificación','motivo'),e('Devolución'),e('Devolución','motivo'),e('Siniestro'),e('Investigación'),e('Bodega no entrega'),g.vers.length,g.alertas.join(' | ')];
+  var fila=[g.gestion,g.est,g.fg==null?'':nSem(lunes(g.fg)),isoh(g.ini),g.origen||'',isoh(g.reloj),isoh(g.vence),g.h==null?'':Math.round(g.h*100)/100,g.cumple==null?'No aplica':g.porJust?'Sí (justificada)':g.cumple?'Sí':'No',g.dias==null?'':g.dias,g.just,e('Justificación','motivo'),e('Devolución'),e('Devolución','motivo'),e('Siniestro'),e('Investigación'),e('Bodega no entrega'),g.vers.length,g.alertas.join(' | ')];
   return editable()?fila:fila.slice(0,-1);
 }
 var OCULTAS={'Documento del Conductor del Recurso':1,'Numero Cedula Remitente':1,_primera_carga:1,_ultima_carga:1,_archivo:1,Id:1};
@@ -478,12 +480,12 @@ function hojaGuias(nombre,l){
   return {nombre:nombre,cols:['Guia'].concat(editable()?EXTRA:EXTRA.slice(0,-1),cs),filas:l.map(function(g){return [g.guia].concat(extraDe(g),cs.map(function(c){return g.r[c]||''}))})};
 }
 function filaMed(n,m){return [n,m.n,m.ent,m.sin,m.par,m.bne,m.otras,m.ok,m.no,m.perf==null?'':m.perf,m.aj==null?'':m.aj,m.prom==null?'':Math.round(m.prom*100)/100]}
-var CMED=['Gestionadas','Entregadas','Entregadas sin novedad','Entregas parciales','Bodega no entrega','Devolución o investigación','Cumplen','No cumplen','Performance','Performance ajustado','Promedio horas'];
+var CMED=['Gestionadas','Entregadas','Entregadas sin novedad','Entregas parciales','Bodega no entrega','Devolución o investigación','Cumplen','No cumplen','Performance','Performance sin justificaciones','Promedio horas'];
 function excelCompleto(){
   var l=periodo(),vis=S.modo==='cliente'&&!S.conVal?l.filter(function(g){return g.est!=='Validación'}):l,c=grupos(l,function(g){return g.ciudad}),t=grupos(l,function(g){return g.gestion}),w=grupos(l,function(g){return lunes(g.fg)});
   var res=[filaMed('Total '+nPeriodo(),medir(l))].concat(Object.keys(t).map(function(k){return filaMed('Gestión '+k,medir(t[k]))}),Object.keys(c).sort().map(function(k){return filaMed('Ciudad '+k,medir(c[k]))}),Object.keys(w).sort().map(function(k){return filaMed('Corte '+nSem(+k),medir(w[k]))}));
   var evs=[];l.forEach(function(g){g.hist.forEach(function(e){if(!e.anulado)evs.push([e.guia,e.tipo,e.estado,e.fecha,e.responsable,e.motivo,e.valor,e.nota,e.registro])})});
-  bajar(libro([{nombre:'Resumen',cols:['Grupo'].concat(CMED),filas:res},hojaGuias('Detalle',vis),hojaGuias('No cumplen',l.filter(function(g){return g.cumple===false})),hojaGuias('Novedades',l.filter(function(g){return g.conNov})),hojaGuias('Bodega no entrega',l.filter(function(g){return g.fbne!=null})),{nombre:'Seguimiento',cols:['Guia','Tipo','Estado','Fecha','Responsable','Motivo','Valor','Nota','Registrado'],filas:evs}]),nArchivo('Boticario')+'.xlsx');
+  bajar(libro([{nombre:'Resumen',cols:['Grupo'].concat(CMED),filas:res},hojaGuias('Detalle',vis),hojaGuias('No cumplen',l.filter(function(g){return g.noReal})),hojaGuias('Novedades',l.filter(function(g){return g.conNov})),hojaGuias('Bodega no entrega',l.filter(function(g){return g.fbne!=null})),{nombre:'Seguimiento',cols:['Guia','Tipo','Estado','Fecha','Responsable','Motivo','Valor','Nota','Registrado'],filas:evs}]),nArchivo('Boticario')+'.xlsx');
 }
 
 /* ===== 6. Piezas de pantalla ===== */
@@ -502,7 +504,7 @@ function editable(){return S.modo!=='cliente'&&S.edita!==false}
 function abierto(g,t){var c=g.casos[t];return !!c&&CASOS[t].fin.indexOf(c.estado)<0}
 function chip(t,c){return t?'<span class="ch '+(c||'')+'">'+E(t)+'</span>':''}
 function chEst(g){return chip(g.est,{'Entregada':'ok','Bodega no entrega':'av','Investigación':'av','Validación':'no','Devolución':'ne','Cancelada':'ne'}[g.est])}
-function chCum(g){return g.cumple==null?'<span class="nota">No aplica</span>':g.cumple?chip('Cumple','ok'):chip('No cumple','no')}
+function chCum(g){return g.cumple==null?'<span class="nota">No aplica</span>':g.porJust?chip('Cumple (justificada)','ok'):g.cumple?chip('Cumple','ok'):chip('No cumple','no')}
 function chCaso(g,t){var c=g.casos[t];return c?chip(c.estado,CASOS[t].fin.indexOf(c.estado)>=0?'ne':'av'):''}
 function enlace(g){return '<button class="lnk" data-a="guia" data-v="'+E(g.guia)+'">'+E(g.guia)+'</button>'}
 function botReg(t){return function(g){return '<button class="b s" data-a="guia" data-v="'+E(g.guia)+'" data-t="'+t+'">'+(g.casos[t]?'Actualizar':'Registrar')+'</button>'}}
@@ -525,7 +527,7 @@ var CO={
   cre:cFecha('Creación',function(g){return P(g.r['Fecha de creacion'])}),
   hor:{n:'Horas hábiles',v:function(g){return g.h},h:function(g){return hrs(g.h)},c:'num'},
   dia:{n:'Días vencidos',v:function(g){return g.dias},h:function(g){return g.dias==null?'':chip(nDias(g.dias),g.dias>=3?'no':'av')},c:'num'},
-  cum:{n:'Promesa',v:function(g){return g.cumple==null?'No aplica':g.cumple?'Cumple':'No cumple'},h:chCum},
+  cum:{n:'Promesa',v:function(g){return g.cumple==null?'No aplica':g.porJust?'Cumple (justificada)':g.cumple?'Cumple':'No cumple'},h:chCum},
   con:{n:'Conductor',v:function(g){return g.r.Conductor}}
 };
 function cCaso(t,n){return {n:n||t,v:function(g){return g.casos[t]?g.casos[t].estado:''},h:function(g){return chCaso(g,t)}}}
@@ -677,7 +679,7 @@ VER.resumen=function(){
   var es=grupos(l.filter(function(g){return editable()||S.conVal||g.est!=='Validación'}),function(g){return g.est});
   var dif=ant&&ant.m.perf!=null&&m.perf!=null?(m.perf-ant.m.perf)*100:null;
   var h='<div class="kpis"><section class="caja hero"><h2>Performance de entregas</h2><div class="n">'+pct(m.perf)+'</div><div class="medidor"><i style="width:'+(m.perf||0)*100+'%"></i></div><ul><li><b>'+num(m.ok)+'</b><span>cumplen las '+E(S.cfg.promesa)+' h</span></li><li><b class="rojo">'+num(m.no)+'</b><span>no cumplen</span></li><li><b>'+hrs(m.prom)+'</b><span>tiempo promedio</span></li></ul>'
-  +(m.just?'<p class="nota">Con '+m.just+(m.just===1?' justificación aceptada':' justificaciones aceptadas')+' sube a '+pct(m.aj)+'.</p>':'')
+  +(m.just?'<p class="nota">Incluye '+m.just+(m.just===1?' guía que pasó a cumplir por justificación aceptada':' guías que pasaron a cumplir por justificación aceptada')+'. Sin justificaciones sería '+pct(m.aj)+'.</p>':'')
   +(dif!=null?'<p class="nota">'+(dif>=0?'↑ ':'↓ ')+Math.abs(dif).toFixed(1).replace('.',',')+' puntos frente a '+ant.n+' ('+pct(ant.m.perf)+' sobre '+num(ant.m.ind)+' entregas)</p>':'')+'</section>'
   +'<section class="caja"><div class="cab"><div><h2>'+num(m.n)+' guías gestionadas</h2><p>Entregadas en total: '+num(m.ent)+(m.par?' ('+num(m.sin)+' sin novedad más '+num(m.par)+' parciales)':'')+'. Con novedad: '+num(m.nov)+(S.f.sem?'. Acumulado del mes: '+num(medir(delMes()).n)+' gestionadas':'')+'.</p></div></div>'+reparto(m)+'</section></div>';
   h+=caja('Gestiones por '+{dia:'día',sem:'semana',mes:'mes'}[S.serie],S.serie==='dia'?'Las franjas grises son domingos y festivos. Pasa el cursor para ver el cumplimiento de cada día.':'Incluye todo el histórico de la ciudad y la gestión elegidas.','<div id="serie"></div>',
@@ -752,11 +754,13 @@ function retrasos(l){
   return conteo(d,['Menos de 1','1 día','2 días','3 días','4 días','5 o más'].filter(function(k){return d[k]}),VNO);
 }
 VER.nocumplen=function(){
-  var T='Justificación',l=periodo().filter(function(g){return g.cumple===false}),o=grupos(l,function(g){return g.origen}),c=grupos(l,function(g){return g.ciudad}),m=medir(periodo());
-  return tira([fic('No cumplen',num(l.length),'de '+num(m.ind)+' entregas','r'),fic('Retraso promedio',l.length?(l.reduce(function(s,g){return s+g.dias},0)/l.length).toFixed(1).replace('.',',')+' días':'—','Días hábiles tras el vencimiento','a'),fic('Sin justificar',num(l.filter(function(g){return !g.just}).length)),fic('En revisión',num(conEstado(l,T,'En revisión'))),fic('Aceptadas',num(conEstado(l,T,'Aceptada')),'','v'),fic('Rechazadas',num(conEstado(l,T,'Rechazada'))),fic('Performance ajustado',pct(m.aj),'Suma las aceptadas')])
+  var T='Justificación',todas=periodo().filter(function(g){return g.noReal}),l=todas.filter(function(g){return g.cumple===false}),o=grupos(l,function(g){return g.origen}),c=grupos(l,function(g){return g.ciudad}),m=medir(periodo());
+  return tira([fic('No cumplen',num(l.length),'de '+num(m.ind)+' entregas','r'),fic('Retraso promedio',l.length?(l.reduce(function(s,g){return s+g.dias},0)/l.length).toFixed(1).replace('.',',')+' días':'—','Días hábiles tras el vencimiento','a'),fic('Sin justificar',num(l.filter(function(g){return !g.just}).length)),fic('En revisión',num(conEstado(l,T,'En revisión'))),fic('Rechazadas',num(conEstado(l,T,'Rechazada'))),fic('Pasaron a cumple',num(todas.length-l.length),'Justificación aceptada','v'),fic('Performance',pct(m.perf),m.just?'Sin justificaciones: '+pct(m.aj):'')])
   +'<div class="tres">'+caja('Días vencidos','Días hábiles entre el vencimiento y la entrega.',retrasos(l))+caja('Desde dónde se contó el tiempo','Sin fecha en bodega, el reloj usa la fecha de creación.',conteo(o,porN(o),'var(--morado)'))+caja('Por ciudad','',conteo(c,porN(c),'var(--azul)'))+'</div>'
-  +caja('Servicios que no cumplen',editable()?'Marca varias para justificarlas juntas. Solo las aceptadas suben el performance ajustado.':'',
-    tabla('nc',[CO.guia,CO.fec,CO.ges,CO.cli,CO.ciu,CO.ini,CO.ven,CO.fin,CO.dia,CO.hor,CO.des,cCaso(T),cDato(T,'motivo','Motivo','largo'),cDato(T,'nota','Detalle','largo'),cAcc(T)],l,{o:8,d:-1,sel:T,vacio:'Todas las guías medidas cumplieron la promesa.'}));
+  +caja('Servicios que no cumplen',editable()?'Revisa cada caso. Si de verdad cumplió, regístrale una justificación con estado Aceptada: pasa a Cumple y sube el performance. En revisión o Rechazada sigue como No cumple. Marca varias para justificarlas juntas.':'',
+    tabla('nc',[CO.guia,CO.fec,CO.ges,CO.cli,CO.ciu,CO.ini,CO.ven,CO.fin,CO.dia,CO.hor,CO.des,cCaso(T),cDato(T,'motivo','Motivo','largo'),cDato(T,'nota','Detalle','largo'),cAcc(T)],l,{o:8,d:-1,sel:T,vacio:todas.length?'Todas las que no cumplían ya están justificadas.':'Todas las guías medidas cumplieron la promesa.'}))
+  +caja('Pasaron a cumple por justificación','Superaron las '+E(S.cfg.promesa)+' horas, pero su justificación fue aceptada y ya cuentan como Cumple. Para devolverlas a No cumple, actualiza la justificación a Rechazada.',
+    tabla('ncj',[CO.guia,CO.fec,CO.ges,CO.cli,CO.ciu,CO.fin,CO.dia,CO.hor,CO.cum,cDato(T,'motivo','Motivo','largo'),cDato(T,'nota','Detalle','largo'),cDato(T,'usuario','Registró'),cAcc(T)],todas.filter(function(g){return g.porJust}),{o:5,d:-1,sel:T,vacio:'Todavía no hay justificaciones aceptadas en esta selección.'}));
 };
 
 VER.novedades=function(){
@@ -1233,8 +1237,8 @@ function diapositivas(){
   var gt=grupos(ges,function(g){return g.gestion});
   if(gt.General&&gt.Tienda)pon('Gestión general y tiendas','<div class="par">'+['General','Tienda'].map(function(k){var x=medir(gt[k]);return '<section class="'+(k==='Tienda'?'t':'g')+'"><h3>'+(k==='Tienda'?'Tiendas':'General')+'</h3><div class="n">'+pct(x.perf)+'</div><p>'+num(x.ok)+' cumplen y '+num(x.no)+' no cumplen</p><dl><dt>Gestionadas</dt><dd>'+num(x.n)+'</dd><dt>Entregadas</dt><dd>'+num(x.ent)+'</dd><dt>Entregas parciales</dt><dd>'+num(x.par)+'</dd><dt>Bodega no entrega</dt><dd>'+num(x.bne)+'</dd><dt>Tiempo promedio</dt><dd>'+hrs(x.prom)+'</dd></dl></section>'}).join('')+'</div>');
   if(no.length){
-    var cn=grupos(no,function(g){return g.ciudad}),ju=no.filter(function(g){return g.just==='Aceptada'}).length;
-    pon(num(no.length)+(no.length===1?' entrega superó':' entregas superaron')+' las '+E(S.cfg.promesa)+' horas','<div class="dos"><div><h3>Días vencidos</h3>'+retrasos(no)+'</div><div><h3>Por ciudad</h3>'+conteo(cn,porN(cn).slice(0,10),'var(--azul)')+'</div></div>',ju?num(ju)+(ju===1?' tiene':' tienen')+' justificación aceptada. Performance ajustado: '+pct(m.aj):'');
+    var cn=grupos(no,function(g){return g.ciudad}),ju=m.just;
+    pon(num(no.length)+(no.length===1?' entrega superó':' entregas superaron')+' las '+E(S.cfg.promesa)+' horas','<div class="dos"><div><h3>Días vencidos</h3>'+retrasos(no)+'</div><div><h3>Por ciudad</h3>'+conteo(cn,porN(cn).slice(0,10),'var(--azul)')+'</div></div>',ju?num(ju)+(ju===1?' más pasó':' más pasaron')+' a cumple por justificación aceptada. Sin justificaciones el performance sería '+pct(m.aj):'');
   }
   if(nov.length){
     var bt0=nov.filter(function(g){return g.est==='Bodega no entrega'}),b=bt0.slice(0,8),nn=grupos(nov,function(g){return g.nov});
