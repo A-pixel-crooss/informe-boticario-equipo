@@ -176,6 +176,12 @@ body.arrastra{cursor:col-resize;user-select:none}
 .ftabs button{border:0;background:none;padding:9px 12px 10px;font-weight:600;color:var(--tinta2);border-bottom:3px solid transparent;white-space:nowrap;border-radius:6px 6px 0 0}
 .ftabs button:hover{background:var(--v1)}.ftabs [aria-selected=true]{color:var(--v9);border-bottom-color:var(--v7)}
 .seg.vfil{margin:0 0 14px;flex-wrap:wrap}.seg.vfil button{padding:8px 16px}.seg.vfil b{margin-left:6px;opacity:.85}
+.evs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.lnk.evi{border:1px solid var(--linea);border-radius:999px;padding:2px 10px;background:var(--v1);text-decoration:none;font-size:12.5px}
+.evver img{max-width:100%;max-height:70vh;display:block;margin:0 auto 12px;border-radius:8px}
+.evver iframe{width:100%;height:70vh;border:1px solid var(--linea);border-radius:8px;margin-bottom:12px}
+.form input[type=file]{padding:8px;border:1px dashed var(--v5);border-radius:8px;background:var(--v1)}
+.evl{margin-top:4px}
 </style>
 </head>
 <body>
@@ -527,6 +533,7 @@ var CO={
   cre:cFecha('Creación',function(g){return P(g.r['Fecha de creacion'])}),
   hor:{n:'Horas hábiles',v:function(g){return g.h},h:function(g){return hrs(g.h)},c:'num'},
   dia:{n:'Días vencidos',v:function(g){return g.dias},h:function(g){return g.dias==null?'':chip(nDias(g.dias),g.dias>=3?'no':'av')},c:'num'},
+  evi:{n:'Evidencias',v:function(g){return evidGuia(g.guia).length||''},h:function(g){var l=evidGuia(g.guia);return l.length?'<button class="lnk evi" data-a="evid" data-v="'+E(l[0].id)+'" title="Ver la primera evidencia">'+l.length+(l.length===1?' archivo':' archivos')+'</button>':''},c:'num'},
   cum:{n:'Promesa',v:function(g){return g.cumple==null?'No aplica':g.porJust?'Cumple (justificada)':g.cumple?'Cumple':'No cumple'},h:chCum},
   con:{n:'Conductor',v:function(g){return g.r.Conductor}}
 };
@@ -758,9 +765,9 @@ VER.nocumplen=function(){
   return tira([fic('No cumplen',num(l.length),'de '+num(m.ind)+' entregas','r'),fic('Retraso promedio',l.length?(l.reduce(function(s,g){return s+g.dias},0)/l.length).toFixed(1).replace('.',',')+' días':'—','Días hábiles tras el vencimiento','a'),fic('Sin justificar',num(l.filter(function(g){return !g.just}).length)),fic('En revisión',num(conEstado(l,T,'En revisión'))),fic('Rechazadas',num(conEstado(l,T,'Rechazada'))),fic('Pasaron a cumple',num(todas.length-l.length),'Justificación aceptada','v'),fic('Performance',pct(m.perf),m.just?'Sin justificaciones: '+pct(m.aj):'')])
   +'<div class="tres">'+caja('Días vencidos','Días hábiles entre el vencimiento y la entrega.',retrasos(l))+caja('Desde dónde se contó el tiempo','Sin fecha en bodega, el reloj usa la fecha de creación.',conteo(o,porN(o),'var(--morado)'))+caja('Por ciudad','',conteo(c,porN(c),'var(--azul)'))+'</div>'
   +caja('Servicios que no cumplen',editable()?'Revisa cada caso. Si de verdad cumplió, regístrale una justificación con estado Aceptada: pasa a Cumple y sube el performance. En revisión o Rechazada sigue como No cumple. Marca varias para justificarlas juntas.':'',
-    tabla('nc',[CO.guia,CO.fec,CO.ges,CO.cli,CO.ciu,CO.ini,CO.ven,CO.fin,CO.dia,CO.hor,CO.des,cCaso(T),cDato(T,'motivo','Motivo','largo'),cDato(T,'nota','Detalle','largo'),cAcc(T)],l,{o:8,d:-1,sel:T,vacio:todas.length?'Todas las que no cumplían ya están justificadas.':'Todas las guías medidas cumplieron la promesa.'}))
+    tabla('nc',[CO.guia,CO.fec,CO.ges,CO.cli,CO.ciu,CO.ini,CO.ven,CO.fin,CO.dia,CO.hor,CO.des,cCaso(T),cDato(T,'motivo','Motivo','largo'),cDato(T,'nota','Detalle','largo'),CO.evi,cAcc(T)],l,{o:8,d:-1,sel:T,vacio:todas.length?'Todas las que no cumplían ya están justificadas.':'Todas las guías medidas cumplieron la promesa.'}))
   +caja('Pasaron a cumple por justificación','Superaron las '+E(S.cfg.promesa)+' horas, pero su justificación fue aceptada y ya cuentan como Cumple. Para devolverlas a No cumple, actualiza la justificación a Rechazada.',
-    tabla('ncj',[CO.guia,CO.fec,CO.ges,CO.cli,CO.ciu,CO.fin,CO.dia,CO.hor,CO.cum,cDato(T,'motivo','Motivo','largo'),cDato(T,'nota','Detalle','largo'),cDato(T,'usuario','Registró'),cAcc(T)],todas.filter(function(g){return g.porJust}),{o:5,d:-1,sel:T,vacio:'Todavía no hay justificaciones aceptadas en esta selección.'}));
+    tabla('ncj',[CO.guia,CO.fec,CO.ges,CO.cli,CO.ciu,CO.fin,CO.dia,CO.hor,CO.cum,cDato(T,'motivo','Motivo','largo'),cDato(T,'nota','Detalle','largo'),CO.evi,cDato(T,'usuario','Registró'),cAcc(T)],todas.filter(function(g){return g.porJust}),{o:5,d:-1,sel:T,vacio:'Todavía no hay justificaciones aceptadas en esta selección.'}));
 };
 
 VER.novedades=function(){
@@ -821,7 +828,7 @@ VER.validacion=function(){
   return tira([fic('Abiertas en la data',num(l.length),'','z'),fic('Por gestionar',num(pe.length),'Sin justificar','r'),fic('Justificadas o cerradas',num(ju.length),l.length?pct(ju.length/l.length)+' del barrido':'','v')])
   +'<div class="seg vfil" role="group" aria-label="Filtrar por gestión">'+[['','Abiertas en la data',l.length],['pe','Por gestionar',pe.length],['ju','Justificadas',ju.length]].map(function(x){return '<button data-a="vfil" data-v="'+x[0]+'" aria-pressed="'+(vf===x[0])+'">'+x[1]+' <b>'+num(x[2])+'</b></button>'}).join('')+'</div>'
   +(vf===''?caja('Abiertas en la data',SIEMPRE+' Todos los servicios que la data trae sin finalizar, justificados o no. Marca varias para justificarlas juntas.',
-    tabla('vt',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,dias,{n:'Gestión',v:function(g){return justificada(g)?'Justificada':'Por gestionar'},h:function(g){return justificada(g)?chip('Justificada','ok'):chip('Por gestionar','no')}},cDato(T,'motivo','Motivo','largo'),cDato(T,'responsable','Responsable'),cDato(T,'nota','Detalle','largo'),CO.con,cAcc(T)],l,{o:5,sel:T,vacio:'No hay servicios abiertos con Fecha en esta selección ('+nPeriodo()+').'})):'')
+    tabla('vt',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,dias,{n:'Gestión',v:function(g){return justificada(g)?'Justificada':'Por gestionar'},h:function(g){return justificada(g)?chip('Justificada','ok'):chip('Por gestionar','no')}},cDato(T,'motivo','Motivo','largo'),cDato(T,'responsable','Responsable'),cDato(T,'nota','Detalle','largo'),CO.evi,CO.con,cAcc(T)],l,{o:5,sel:T,vacio:'No hay servicios abiertos con Fecha en esta selección ('+nPeriodo()+').'})):'')
   +(vf==='pe'?caja('Por gestionar',SIEMPRE+' Servicios en asignado, no asignado, llegada o similares que nadie ha justificado. Marca varias para justificarlas juntas.',
     tabla('va',[CO.guia,CO.ges,CO.cli,CO.ciu,CO.ori,CO.fec,CO.cre,dias,CO.con,cCaso(T,'Seguimiento'),cDato(T,'nota','Detalle','largo'),cAcc(T)],pe,{o:5,sel:T,vacio:l.length?'Todo está justificado. Buen barrido.':'No hay servicios abiertos con Fecha en esta selección ('+nPeriodo()+').'})):'')
   +(vf==='ju'?caja('Justificadas o cerradas','Ya tienen explicación. Siguen fuera del performance hasta que la data las traiga finalizadas; entonces salen solas de esta pestaña.',
@@ -872,7 +879,7 @@ function ficha(guia,tipo){
   +'<section data-ft="rec"><h3>Recorrido de estados</h3><ul class="linea">'+fe.map(function(c){return '<li>'+(c==='_bne_previa'?'Bodega no entrega (primera visita)':NOMF[c])+'<br><small>'+fFH(P(r[c]))+'</small></li>'}).join('')+'</ul></section>'
   +'<section data-ft="seg"><h3>Seguimiento y anotaciones</h3>'+(g.hist.length?'<ul class="linea">'+g.hist.slice().reverse().map(function(e){
     return '<li><span class="'+(e.anulado?'anulado':'')+'"><b>'+E(e.tipo)+(e.estado?': '+E(e.estado):'')+'</b>'+(e.motivo?', '+E(e.motivo):'')+(+e.valor?', $ '+num(e.valor):'')+(e.nota?'<br>'+E(e.nota).replace(/https?:[^\s<]+/g,function(u){return '<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+u+'</a>'}):'')+'</span><br><small>'+fFH(P(e.fecha))+(e.responsable?', '+E(e.responsable):'')+(editable()?'. Registró '+E(e.usuario||'sin usuario')+' el '+fFH(P(e.registro))+(e.visible==='no'?'. Nota interna':''):'')+'</small>'
-    +(editable()&&!e.anulado?' <button class="lnk" data-a="anular" data-v="'+E(e.id)+'" data-g="'+E(g.guia)+'">Anular</button>':'')+'</li>'}).join('')+'</ul>':'<p class="nota">Sin registros.</p>')+'</section>'
+    +(evidDe(e.id).length?'<div class="evs">'+evidDe(e.id).map(botEvid).join('')+'</div>':'')+(editable()&&!e.anulado?' <button class="lnk" data-a="anular" data-v="'+E(e.id)+'" data-g="'+E(g.guia)+'">Anular</button>':'')+'</li>'}).join('')+'</ul>':'<p class="nota">Sin registros.</p>')+'</section>'
   +(editable()?'<section id="registro" data-ft="seg"><h3>Registrar</h3>'+formulario([g.guia],tipo||sugerido(g))+'</section>':'')
   +'<section data-ft="dat"><h3>Toda la información de la data</h3>'+dl(colsUtiles().filter(function(c){return r[c]&&c!=='link de imagenes'}).map(function(c){return [NOMF[c]||c,r[c]]}))+'</section></div>';
   d.innerHTML=h;verFt(ft);if(!d.open)d.showModal();d.scrollTop=0;
@@ -894,16 +901,55 @@ function formulario(guias,tipo){
   +(c.mot.length?'<label class="campo">'+(tipo==='Siniestro'?'Tipo de siniestro':tipo==='Devolución'?'Por qué se devuelve':'Motivo')+'<input name="motivo" list="motivos" maxlength="160" value="'+E(u.motivo||'')+'"'+(tipo==='Siniestro'||tipo==='Devolución'||tipo==='Justificación'?' required':'')+'><datalist id="motivos">'+c.mot.map(function(x){return '<option value="'+E(x)+'">'}).join('')+'</datalist></label>':'')
   +(tipo==='Siniestro'?'<label class="campo">Valor en pesos<input name="valor" type="number" min="0" value="'+E(u.valor||'')+'"></label>':'')
   +'<label class="campo todo">'+(tipo==='Nota'?'Anotación':'Detalle')+'<textarea name="nota" rows="3" maxlength="1500"'+(tipo==='Nota'?' required':'')+'></textarea></label>'
+  +'<div class="campo todo"><span>Evidencias (opcional, hasta 3 fotos o PDF)</span><input type="file" name="evid" multiple accept="image/*,application/pdf" data-evid><div class="evl nota" aria-live="polite">Las fotos se reducen antes de guardarse. PDF de máximo 2 MB.</div></div>'
   +'<label class="chk todo"><input type="checkbox" name="visible"'+(tipo==='Nota'?'':' checked')+'><span>Mostrar este detalle en la copia del cliente. El estado y el motivo salen siempre'+(tipo==='Nota'?', salvo en las notas.':'.')+'</span></label><div class="todo"><button class="b p">Guardar'+(guias.length>1?' en '+guias.length+' guías':'')+'</button></div></form>';
 }
 function guardarCaso(f){
   var v=function(k){return f.elements[k]?f.elements[k].value.trim():''},guias=f.dataset.g.split(',');
   S.resp=v('responsable');
   var b=$('button.p',f);b.disabled=true;b.textContent='Guardando…';
-  return registrar(guias.map(function(g){return {guia:g,tipo:v('tipo'),estado:v('estado'),fecha:v('fecha').replace('T',' '),responsable:v('responsable'),motivo:v('motivo'),valor:v('valor'),nota:v('nota'),visible:f.elements.visible.checked?'si':'no',ref:''}})).then(function(){
+  var fs=f.elements.evid?[].slice.call(f.elements.evid.files):[];
+  return leerEvidencias(fs).then(function(arch){if(arch.length)b.textContent='Guardando '+arch.length+(arch.length===1?' evidencia…':' evidencias…');
+  return registrar(guias.map(function(g){return {guia:g,tipo:v('tipo'),estado:v('estado'),fecha:v('fecha').replace('T',' '),responsable:v('responsable'),motivo:v('motivo'),valor:v('valor'),nota:v('nota'),visible:f.elements.visible.checked?'si':'no',ref:''}}),arch)}).then(function(){
     if(guias.length===1)ficha(guias[0]);else $('#modal').close();
     aviso(guias.length>1?'Registro guardado en '+guias.length+' guías':'Registro guardado');
   },function(e){b.disabled=false;b.textContent='Guardar';aviso(e.message,1)});
+}
+/* Evidencias: fotos reducidas a JPEG y PDF tal cual, todo en base64 */
+var MAXPDF=2*1024*1024;
+function revisarEvid(fs){
+  if(fs.length>3)return 'Máximo 3 evidencias por registro.';
+  for(var i=0;i<fs.length;i++){var t=fs[i].type;if(!(t.indexOf('image/')===0)&&t!=='application/pdf')return fs[i].name+' no es una foto ni un PDF.';if(t==='application/pdf'&&fs[i].size>MAXPDF)return fs[i].name+' pesa más de 2 MB.'}
+  return '';
+}
+function leerEvidencias(fs){
+  var m=revisarEvid(fs);if(m)return Promise.reject(new Error(m));
+  return Promise.all(fs.map(function(f){return (f.type.indexOf('image/')===0)&&f.type!=='image/gif'?reducirFoto(f):base64De(f).then(function(d){return {nombre:f.name,tipo:f.type,datos:d}})}));
+}
+function base64De(f){return new Promise(function(ok,mal){var r=new FileReader();r.onload=function(){ok(String(r.result).split(',')[1]||'')};r.onerror=function(){mal(new Error('No pude leer '+f.name))};r.readAsDataURL(f)})}
+function reducirFoto(f){
+  return new Promise(function(ok,mal){
+    var u=URL.createObjectURL(f),im=new Image();
+    im.onload=function(){var k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+      var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+      ok({nombre:f.name.replace(/\.[^.]+$/,'')+'.jpg',tipo:'image/jpeg',datos:c.toDataURL('image/jpeg',0.78).split(',')[1]})};
+    im.onerror=function(){URL.revokeObjectURL(u);mal(new Error('No pude abrir la foto '+f.name))};im.src=u;
+  });
+}
+function evidDe(id){return (S.evid||[]).filter(function(x){return (','+x.eventos+',').indexOf(','+id+',')>=0})}
+function evidGuia(g){return (S.evid||[]).filter(function(x){return (','+x.guias+',').indexOf(','+g+',')>=0})}
+function botEvid(x){return '<button class="lnk evi" data-a="evid" data-v="'+E(x.id)+'" title="Ver evidencia">'+(/pdf/.test(x.tipo)?'PDF':'Foto')+': '+E(x.nombre)+'</button>'}
+var CACHEV={};
+function verEvidencia(id){
+  var m=(S.evid||[]).filter(function(x){return x.id===id})[0];if(!m)return;
+  var p=m.datos?Promise.resolve({nombre:m.nombre,tipo:m.tipo,datos:m.datos}):CACHEV[id]?Promise.resolve(CACHEV[id]):servidor('leerEvidencia',id).then(function(r){CACHEV[id]=r;return r});
+  aviso('Abriendo evidencia…');
+  return p.then(function(r){
+    var b=atob(r.datos),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
+    var url=URL.createObjectURL(new Blob([a],{type:r.tipo||'application/octet-stream'}));
+    var d=$('#modal');d.innerHTML='<div class="dt"><h2>'+E(r.nombre)+'</h2><button class="b s" data-a="cerrar">Cerrar</button></div><div class="dc evver">'+((String(r.tipo).indexOf('image/')===0)?'<img alt="'+E(r.nombre)+'" src="'+url+'">':'<iframe title="'+E(r.nombre)+'" src="'+url+'"></iframe>')+'<p><a class="b" href="'+url+'" download="'+E(r.nombre)+'">Descargar</a> <a class="b s" href="'+url+'" target="_blank" rel="noopener">Abrir en otra pestaña</a></p><p class="nota">Subida por '+E(m.usuario||'')+' el '+fFH(P(m.registro))+'.</p></div>';
+    if(!d.open)d.showModal();
+  },function(e){aviso(e.message,1)});
 }
 
 /* ===== 9. Conexión con Sheets, guardado local o copia del cliente ===== */
@@ -933,22 +979,24 @@ function entrar(){
 }
 var LLAVE='informe_boticario';
 function guardarLocal(){
-  try{localStorage.setItem(LLAVE,JSON.stringify({cols:S.cols,filas:S.filas,eventos:S.eventos,cargas:S.cargas,cfg:S.cfg}));return Promise.resolve()}
+  try{localStorage.setItem(LLAVE,JSON.stringify({cols:S.cols,filas:S.filas,eventos:S.eventos,evid:S.evid||[],cargas:S.cargas,cfg:S.cfg}));return Promise.resolve()}
   catch(e){return Promise.reject(new Error('Este navegador no tiene espacio para guardar más guías. Usa el informe conectado a Google Sheets.'))}
 }
 function aplicar(d){
   S.cols=d.cols.filter(function(c){return c[0]!=='_'});
   S.filas=d.filas.map(function(f){if(!Array.isArray(f))return f;var o={};d.cols.forEach(function(c,i){o[c]=f[i]});return o}).filter(function(r){return r.Guia});
-  S.eventos=d.eventos;S.cargas=d.cargas||[];S.cfg=Object.assign({},CFG0,d.cfg);S.version=d.version||'0';S.usuario=d.usuario||'';
+  S.eventos=d.eventos;S.evid=d.evidencias||d.evid||[];S.cargas=d.cargas||[];S.cfg=Object.assign({},CFG0,d.cfg);S.version=d.version||'0';S.usuario=d.usuario||'';
   var u={};S.filas.forEach(function(r){u[r.Guia]=r});S.filas=Object.keys(u).map(function(k){return u[k]});
   S.eventos=S.eventos.filter(function(e){return e.guia&&CASOS[e.tipo]||e.tipo==='Anulación'});
   calcular();
 }
 function recargar(){return servidor('leerTodo').then(function(d){S.edita=d.edita;S.conVal=true;aplicar(d);S.hora=isoh(ahora()).slice(11,16);S.sinRed=false})}
-function registrar(evs){
-  if(S.modo==='sheets')return servidor('guardarEventos',evs).then(function(r){var seguido=r.antes===S.version;S.version=r.version;S.eventos=S.eventos.concat(r.eventos);if(!seguido)return recargar()}).then(function(){if(S.modo==='sheets')calcular();pintar();consulta()});
+function registrar(evs,archivos){
+  archivos=archivos||[];
+  if(S.modo==='sheets')return servidor('guardarEventos',archivos.length?{lista:evs,archivos:archivos}:evs).then(function(r){var seguido=r.antes===S.version;S.version=r.version;S.eventos=S.eventos.concat(r.eventos);S.evid=(S.evid||[]).concat(r.evidencias||[]);if(!seguido)return recargar()}).then(function(){if(S.modo==='sheets')calcular();pintar();consulta()});
   var h=isoh(ahora());
   evs.forEach(function(e,i){e.id='L'+Date.now()+'_'+i;e.registro=h;e.usuario=e.usuario||'Local'});
+  archivos.forEach(function(a,i){S.evid=(S.evid||[]).concat([{id:'LE'+Date.now()+'_'+i,eventos:evs.map(function(e){return e.id}).join(','),guias:evs.map(function(e){return e.guia}).join(','),nombre:a.nombre,tipo:a.tipo,tamano:String(Math.round(a.datos.length*3/4)),registro:h,usuario:'Local',datos:a.datos}])});
   S.eventos=S.eventos.concat(evs);calcular();pintar();
   return guardarLocal();
 }
@@ -1125,6 +1173,7 @@ var ACC={
   serie:function(b){S.serie=b.dataset.v;pintar()},
   ciudad:function(b){S.f.ciudad=S.f.ciudad===b.dataset.v?'':b.dataset.v;pintar()},
   gestion:function(b){S.f.gestion=S.f.gestion===b.dataset.v?'':b.dataset.v;pintar()},
+  evid:function(b){verEvidencia(b.dataset.v)},
   ftab:function(b){verFt(b.dataset.v);$('#lado').scrollTop=0},
   guia:function(b){$('#hal').hidden=true;ficha(b.dataset.v,b.dataset.t)},
   cerrar:function(b){b.closest('dialog').close()},
@@ -1156,7 +1205,8 @@ function eventosPantalla(){
   });
   document.addEventListener('change',function(e){
     var t=e.target,d=t.dataset;
-    if(d.semchk!==undefined){var v=semsSel().filter(function(s){return s!==+t.value});if(t.checked)v.push(+t.value);if(t.value==='')v=[];S.f.sem=v.sort(function(a,b){return b-a}).join(',');pintar();var x=$('#msem');x.open=true;$('input[value="'+t.value+'"]',x).focus()}
+    if(d.evid!==undefined){var fs=[].slice.call(t.files),m=revisarEvid(fs),l=t.parentNode.querySelector('.evl');l.className='evl '+(m?'aviso mal':'nota');l.textContent=m||(fs.length?fs.map(function(f){return f.name}).join(', '):'Las fotos se reducen antes de guardarse. PDF de máximo 2 MB.');if(m)t.value=''}
+    else if(d.semchk!==undefined){var v=semsSel().filter(function(s){return s!==+t.value});if(t.checked)v.push(+t.value);if(t.value==='')v=[];S.f.sem=v.sort(function(a,b){return b-a}).join(',');pintar();var x=$('#msem');x.open=true;$('input[value="'+t.value+'"]',x).focus()}
     else if(d.fil){S.f[d.fil]=t.value;if(d.fil==='mes')S.f.sem='';pintar();$('[data-fil='+d.fil+']').focus()}
     else if(d.sg){var s=TB[d.sg].sel;if(t.checked)s[t.value]=1;else delete s[t.value];marcarSel(d.sg)}
     else if(d.st){$$('[data-sg="'+d.st+'"]').forEach(function(c){c.checked=t.checked;if(t.checked)TB[d.st].sel[c.value]=1;else delete TB[d.st].sel[c.value]});marcarSel(d.st)}
