@@ -39,7 +39,7 @@ h2{font-size:21px}h3{font-size:17px}
 .cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:12px}
 .cab p,.nota{margin:4px 0 0;color:var(--tinta2);font-size:13px;max-width:85ch}
 .dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.kpis{display:grid;grid-template-columns:minmax(290px,1.25fr) 3fr;gap:20px}
+.kpis{display:grid;grid-template-columns:minmax(420px,1.5fr) 2fr;gap:20px}
 .hero .n{font-size:58px;font-weight:600;line-height:1;margin:8px 0 10px}
 .medidor{height:10px;border-radius:5px;background:var(--v2);overflow:hidden}.medidor i{display:block;height:100%;background:var(--ok)}
 .hero ul{list-style:none;margin:14px 0 0;padding:0;display:flex;gap:22px}.hero li b{display:block;font-size:22px}
@@ -184,6 +184,7 @@ body.arrastra{cursor:col-resize;user-select:none}
 .evl{margin-top:4px}
 
 .csem{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 14px;margin-top:6px;font-weight:400}.multi .pop label.smes{border-top:1px solid var(--linea);margin-top:4px;font-weight:600}
+.pdos{display:grid;grid-template-columns:1fr 1fr;gap:18px}.pdos .et{font-size:13px;font-weight:600;color:var(--tinta2);text-transform:uppercase;letter-spacing:.03em}.pdos .n{font-size:44px!important;margin:6px 0 8px!important}.pdos small{display:block;color:var(--tinta2);font-size:12.5px;margin-top:6px;line-height:1.35}.pdos .dif{white-space:nowrap;font-weight:600;color:var(--tinta)}.hero ul{grid-template-columns:repeat(4,auto);justify-content:space-between}@media(max-width:620px){.pdos{grid-template-columns:1fr}.hero ul{grid-template-columns:auto auto}}
 </style>
 </head>
 <body>
@@ -362,8 +363,9 @@ function gestionadas(l){return l.filter(function(g){return g.est!=='Validación'
 function medir(l){
   var a=gestionadas(l),i=a.filter(function(g){return g.ind}),o={n:a.length,ent:0,sin:0,par:0,otras:0,nov:0,bne:0,ok:0,no:0,just:0,h:0,total:l.length};
   a.forEach(function(g){if(g.est==='Entregada'){o.ent++;if(g.conNov)o.par++;else o.sin++}else if(g.est!=='Bodega no entrega')o.otras++;if(g.conNov)o.nov++;if(g.est==='Bodega no entrega')o.bne++});
-  i.forEach(function(g){o.h+=g.h;if(g.cumple){o.ok++;if(g.porJust)o.just++}else o.no++});
-  o.ind=i.length;o.perf=i.length?o.ok/i.length:null;o.aj=i.length?(o.ok-o.just)/i.length:null;o.prom=i.length?o.h/i.length:null;
+  i.forEach(function(g){o.h+=g.h;if(g.porJust)o.just++;else if(g.cumple)o.ok++;else o.no++});
+  /* cru: general tal cual la data (justificadas cuentan como no cumple). perf: ajustado, quitando de la base las justificadas */
+  o.ind=i.length;o.cru=i.length?o.ok/i.length:null;o.aj=o.cru;o.perf=o.ok+o.no?o.ok/(o.ok+o.no):null;o.prom=i.length?o.h/i.length:null;
   return o;
 }
 function grupos(l,fn){var m={};l.forEach(function(g){var k=fn(g);(m[k]=m[k]||[]).push(g)});return m}
@@ -487,8 +489,8 @@ function hojaGuias(nombre,l){
   var cs=colsUtiles();
   return {nombre:nombre,cols:['Guia'].concat(editable()?EXTRA:EXTRA.slice(0,-1),cs),filas:l.map(function(g){return [g.guia].concat(extraDe(g),cs.map(function(c){return g.r[c]||''}))})};
 }
-function filaMed(n,m){return [n,m.n,m.ent,m.bne,m.otras,m.ok,m.no,m.perf==null?'':m.perf,m.aj==null?'':m.aj,m.prom==null?'':Math.round(m.prom*100)/100]}
-var CMED=['Gestionadas','Entregas efectivas','Bodega no entrega','Devolución o investigación','Cumplen','No cumplen','Performance','Performance sin justificaciones','Promedio horas'];
+function filaMed(n,m){return [n,m.n,m.ent,m.bne,m.otras,m.ok,m.no,m.just,m.cru==null?'':m.cru,m.perf==null?'':m.perf,m.prom==null?'':Math.round(m.prom*100)/100]}
+var CMED=['Gestionadas','Entregas efectivas','Bodega no entrega','Devolución o investigación','Cumplen','No cumplen','Justificadas','% general (data)','% ajustado (justificado)','Promedio horas'];
 function excelCompleto(){
   var l=periodo(),vis=S.modo==='cliente'&&!S.conVal?l.filter(function(g){return g.est!=='Validación'}):l,c=grupos(l,function(g){return g.ciudad}),t=grupos(l,function(g){return g.gestion}),w=grupos(l,function(g){return lunes(g.fg)});
   var res=[filaMed('Total '+nPeriodo(),medir(l))].concat(Object.keys(t).map(function(k){return filaMed('Gestión '+k,medir(t[k]))}),Object.keys(c).sort().map(function(k){return filaMed('Ciudad '+k,medir(c[k]))}),Object.keys(w).sort().map(function(k){return filaMed('Corte '+nSem(+k),medir(w[k]))}));
@@ -619,7 +621,7 @@ function barras(l){
   }).join('')+'</div>';
 }
 function conteo(gr,ord,color){return barras(ord.map(function(k){return {n:k,s:[[gr[k].length,color]],v:num(gr[k].length),t:k+': '+num(gr[k].length)+' guías'}}))}
-function tMed(n,m){return n+'\n'+num(m.n)+' gestionadas\n'+num(m.ok)+' cumplen, '+num(m.no)+' no cumplen\nPerformance '+pct(m.perf)+'\nPromedio '+hrs(m.prom)}
+function tMed(n,m){return n+'\n'+num(m.n)+' gestionadas\n'+num(m.ok)+' cumplen, '+num(m.no)+' no cumplen'+(m.just?', '+num(m.just)+' justificadas':'')+'\nGeneral '+pct(m.cru)+'\nAjustado '+pct(m.perf)+'\nPromedio '+hrs(m.prom)}
 function medBarras(gr,ord,a){return barras(ord.map(function(k){var m=medir(gr[k]);return {n:k,a:a,s:[[m.ok,VOK],[m.no,VNO]],v:pct(m.perf),t:tMed(k,m)}}))}
 function linea(pts,w,alto){
   if(!pts.length)return '<div class="vacio">Sin datos para esta selección.</div>';
@@ -652,8 +654,8 @@ function reparto(m){
   return '<div class="rep">'+p.map(function(x){return '<i style="flex:'+m[x[0]]+' 1 0;background:'+x[2]+'" data-tip="'+x[1]+': '+num(m[x[0]])+' ('+pct(m[x[0]]/m.n)+')"></i>'}).join('')+'</div><div class="repl">'+PARTES.filter(function(x){return x[0]!=='par'||m.par}).map(function(x){return '<div><i style="background:'+x[2]+'"></i><span>'+x[1]+'</span><b>'+num(m[x[0]])+'</b></div>'}).join('')+'<div class="tot"><span>Total gestionadas</span><b>'+num(m.n)+'</b></div></div>';
 }
 function tablaMed(n,l,pie){
-  function f(k,m){return '<tr><td>'+E(k)+'</td>'+[num(m.n),num(m.sin),num(m.bne),num(m.otras),num(m.ok),num(m.no)].map(function(x){return '<td class="num">'+x+'</td>'}).join('')+'<td class="num">'+celPerf(m)+'</td><td class="num">'+hrs(m.prom)+'</td></tr>'}
-  return '<div class="rod"><table><thead><tr class="gr"><th></th><th colspan="4">Lo gestionado</th><th colspan="4">Promesa de '+E(S.cfg.promesa)+' h, sobre entregas</th></tr><tr><th>'+n+'</th>'+['Gestionadas','Entregas efectivas','Bodega no entrega','Devol. o investig.','Cumplen','No cumplen','Performance','Promedio'].map(function(x){return '<th class="num">'+x+'</th>'}).join('')+'</tr></thead><tbody>'+l.map(function(x){return f(x[0],x[1])}).join('')+'</tbody>'+(pie?'<tfoot>'+f(pie[0],pie[1])+'</tfoot>':'')+'</table></div>';
+  function f(k,m){return '<tr><td>'+E(k)+'</td>'+[num(m.n),num(m.sin),num(m.bne),num(m.otras),num(m.ok),num(m.no),num(m.just)].map(function(x){return '<td class="num">'+x+'</td>'}).join('')+'<td class="num">'+pct(m.cru)+'</td><td class="num">'+celPerf(m)+'</td><td class="num">'+hrs(m.prom)+'</td></tr>'}
+  return '<div class="rod"><table><thead><tr class="gr"><th></th><th colspan="4">Lo gestionado</th><th colspan="6">Promesa de '+E(S.cfg.promesa)+' h, sobre entregas</th></tr><tr><th>'+n+'</th>'+['Gestionadas','Entregas efectivas','Bodega no entrega','Devol. o investig.','Cumplen','No cumplen','Justificadas','% general','% ajustado','Promedio'].map(function(x){return '<th class="num">'+x+'</th>'}).join('')+'</tr></thead><tbody>'+l.map(function(x){return f(x[0],x[1])}).join('')+'</tbody>'+(pie?'<tfoot>'+f(pie[0],pie[1])+'</tfoot>':'')+'</table></div>';
 }
 function celPerf(m){return m.perf==null?'—':'<span class="mini"><i style="width:'+m.perf*100+'%"></i></span>'+pct(m.perf)}
 var ICO={menu:'M4 6h16M4 12h16M4 18h16',resumen:'M4 13h6V4H4zM14 20h6V4h-6zM4 20h6v-3H4z',ciudades:'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.800 7 11 7 11zM12 12.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',nocumplen:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',novedades:'M12 4l9 16H3zM12 10v4M12 17v.100',bne:'M3 9l9-5 9 5v11H3zM9 13l6 5M15 13l-6 5',devoluciones:'M9 7L4 12l5 5M4 12h11a5 5 0 0 0 5-5V5',siniestros:'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM12 8v4M12 15.500v.100',investigacion:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',validacion:'M4 12l5 5L20 6',detalle:'M4 5h16v14H4zM4 10h16M4 15h16M10 5v14',historial:'M4 12a8 8 0 1 0 3-6.200L4 8M4 4v4h4M12 8v4l3 2',config:'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',filtros:'M3 5h18l-7 8v6l-4-2v-4z',ampliar:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',presentar:'M3 4h18v12H3zM12 16v4M8 20h8M10 8l4 2-4 2z',subir:'M12 16V4M7 9l5-5 5 5M4 20h16',excel:'M12 4v12M7 11l5 5 5-5M4 20h16',copia:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6'};
@@ -686,10 +688,9 @@ VER.resumen=function(){
   if(!l.length)return caja('Sin gestiones en esta selección','Cambia el mes, el corte o la ciudad en los filtros de arriba.','');
   var ant=anterior(),c=grupos(ges,function(g){return g.ciudad}),t=grupos(ges,function(g){return g.gestion}),nv=grupos(ges,function(g){return g.nov||'Sin novedad registrada'});
   var es=grupos(l.filter(function(g){return editable()||S.conVal||g.est!=='Validación'}),function(g){return g.est});
-  var dif=ant&&ant.m.perf!=null&&m.perf!=null?(m.perf-ant.m.perf)*100:null;
-  var h='<div class="kpis"><section class="caja hero"><h2>Performance de entregas</h2><div class="n">'+pct(m.perf)+'</div><div class="medidor"><i style="width:'+(m.perf||0)*100+'%"></i></div><ul><li><b>'+num(m.ok)+'</b><span>cumplen las '+E(S.cfg.promesa)+' h</span></li><li><b class="rojo">'+num(m.no)+'</b><span>no cumplen</span></li><li><b>'+hrs(m.prom)+'</b><span>tiempo promedio</span></li></ul>'
-  +(m.just?'<p class="nota">Incluye '+m.just+(m.just===1?' guía que pasó a cumplir por justificación aceptada':' guías que pasaron a cumplir por justificación aceptada')+'. Sin justificaciones sería '+pct(m.aj)+'.</p>':'')
-  +(dif!=null?'<p class="nota">'+(dif>=0?'↑ ':'↓ ')+Math.abs(dif).toFixed(1).replace('.',',')+' puntos frente a '+ant.n+' ('+pct(ant.m.perf)+' sobre '+num(ant.m.ind)+' entregas)</p>':'')+'</section>'
+  var dif=function(k){return ant&&ant.m[k]!=null&&m[k]!=null?(m[k]-ant.m[k])*100:null},flecha=function(d){return d==null?'':'<span class="dif">'+(d>=0?'↑ ':'↓ ')+Math.abs(d).toFixed(1).replace('.',',')+' pts</span>'};
+  var h='<div class="kpis"><section class="caja hero"><h2>Performance de entregas</h2><div class="pdos"><div><span class="et">General (data)</span><div class="n">'+pct(m.cru)+'</div><div class="medidor"><i style="width:'+(m.cru||0)*100+'%"></i></div><small>Tal cual sale en el sistema: '+num(m.ok)+' de '+num(m.ind)+' entregas '+flecha(dif('cru'))+'</small></div><div><span class="et">Ajustado (justificado)</span><div class="n">'+pct(m.perf)+'</div><div class="medidor"><i style="width:'+(m.perf||0)*100+'%"></i></div><small>'+(m.just?'Sin '+num(m.just)+(m.just===1?' guía justificada':' guías justificadas')+' (soporte o causa ajena a Operaciones): '+num(m.ok)+' de '+num(m.ok+m.no):'Sin justificaciones aceptadas, igual al general')+' '+flecha(dif('perf'))+'</small></div></div><ul><li><b>'+num(m.ok)+'</b><span>cumplen las '+E(S.cfg.promesa)+' h</span></li><li><b class="rojo">'+num(m.no)+'</b><span>no cumplen</span></li><li><b>'+num(m.just)+'</b><span>justificadas</span></li><li><b>'+hrs(m.prom)+'</b><span>tiempo promedio</span></li></ul>'
+  +(ant&&ant.m.ind?'<p class="nota">Flechas frente a '+ant.n+': general '+pct(ant.m.cru)+', ajustado '+pct(ant.m.perf)+'.</p>':'')+'</section>'
   +'<section class="caja"><div class="cab"><div><h2>'+num(m.n)+' guías gestionadas</h2><p>Entregas efectivas: '+num(m.ent)+(m.par?' ('+num(m.par)+' con novedad)':'')+'. Con novedad: '+num(m.nov)+(S.f.sem?'. Acumulado del mes: '+num(medir(delMes()).n)+' gestionadas':'')+'.</p></div></div>'+reparto(m)+'</section></div>';
   h+=caja('Gestiones por '+{dia:'día',sem:'semana',mes:'mes'}[S.serie],S.serie==='dia'?'Las franjas grises son domingos y festivos. Pasa el cursor para ver el cumplimiento de cada día.':'Incluye todo el histórico de la ciudad y la gestión elegidas.','<div id="serie"></div>',
     '<div class="seg">'+[['dia','Día'],['sem','Semana'],['mes','Mes']].map(function(x){return '<button data-a="serie" data-v="'+x[0]+'" aria-pressed="'+(S.serie===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>');
@@ -744,10 +745,10 @@ function pintarSerie(){
 VER.ciudades=function(){
   var l=periodo(),ges=gestionadas(l),c=grupos(ges,function(g){return g.ciudad}),k=porN(c),de=function(x,t){return x.filter(function(g){return g.gestion===t})};
   function fila(n,x){
-    var a=medir(de(x,'General')),b=medir(de(x,'Tienda')),t=medir(x),td=function(v,z){return '<td class="num'+(z||'')+'">'+v+'</td>'};
-    return '<tr><td>'+E(n)+'</td>'+td(num(a.n),' ini')+td(num(a.ok))+td(num(a.no))+td(a.ind?pct(a.perf):'—')+td(num(b.n),' ini')+td(num(b.ok))+td(num(b.no))+td(b.ind?pct(b.perf):'—')+td(num(t.n),' ini')+td(num(t.ok))+td(num(t.no))+td(pct(t.perf))+td(hrs(t.prom))+'</tr>';
+    var a=medir(de(x,'General')),b=medir(de(x,'Tienda')),t=medir(x),td=function(v,z){return '<td class="num'+(z||'')+'">'+v+'</td>'},pp=function(m){return m.ind?pct(m.cru)+(m.just?' <span class="nota">· '+pct(m.perf)+'</span>':''):'—'};
+    return '<tr><td>'+E(n)+'</td>'+td(num(a.n),' ini')+td(num(a.ok))+td(num(a.no))+td(pp(a))+td(num(b.n),' ini')+td(num(b.ok))+td(num(b.no))+td(pp(b))+td(num(t.n),' ini')+td(num(t.ok))+td(num(t.no))+td(pp(t))+td(hrs(t.prom))+'</tr>';
   }
-  var sub=['Gestionadas','Cumplen','No cumplen','Performance'],h='';
+  var sub=['Gestionadas','Cumplen','No cumplen','General · ajustado'],h='';
   if(!k.length)return caja('Ciudades y canal','','<div class="vacio">Sin gestiones en esta selección.</div>');
   h+='<div class="dos">'+caja('Guías por ciudad y canal','General son los pedidos a clientes finales; Tiendas, los envíos a puntos oBoticário.',LEYG+barras(k.map(function(n){var a=de(c[n],'General').length,b=de(c[n],'Tienda').length;return {n:n,a:'ciudad',s:[[a,CGEN],[b,CTIE]],v:num(a+b),t:n+'\n'+num(a)+' general\n'+num(b)+' tiendas'}})))
   +caja('Cumplimiento por ciudad','El largo es la cantidad de entregas; el número, el performance.',LEY+medBarras(c,k,'ciudad'))+'</div>';
@@ -766,7 +767,7 @@ VER.nocumplen=function(){
   var T='Justificación',todas=periodo().filter(function(g){return g.noReal}),l=todas.filter(function(g){return g.cumple===false}),o=grupos(l,function(g){return g.origen}),c=grupos(l,function(g){return g.ciudad}),m=medir(periodo());
   return tira([fic('No cumplen',num(l.length),'de '+num(m.ind)+' entregas','r'),fic('Retraso promedio',l.length?(l.reduce(function(s,g){return s+g.dias},0)/l.length).toFixed(1).replace('.',',')+' días':'—','Días hábiles tras el vencimiento','a'),fic('Sin justificar',num(l.filter(function(g){return !g.just}).length)),fic('En revisión',num(conEstado(l,T,'En revisión'))),fic('Rechazadas',num(conEstado(l,T,'Rechazada'))),fic('Pasaron a cumple',num(todas.length-l.length),'Justificación aceptada','v'),fic('Performance',pct(m.perf),m.just?'Sin justificaciones: '+pct(m.aj):'')])
   +'<div class="tres">'+caja('Días vencidos','Días hábiles entre el vencimiento y la entrega.',retrasos(l))+caja('Desde dónde se contó el tiempo','Sin fecha en bodega, el reloj usa la fecha de creación.',conteo(o,porN(o),'var(--morado)'))+caja('Por ciudad','',conteo(c,porN(c),'var(--azul)'))+'</div>'
-  +caja('Servicios que no cumplen',editable()?'Revisa cada caso. Si de verdad cumplió, regístrale una justificación con estado Aceptada: pasa a Cumple y sube el performance. En revisión o Rechazada sigue como No cumple. Marca varias para justificarlas juntas.':'',
+  +caja('Servicios que no cumplen',editable()?'Revisa cada caso. Si de verdad cumplió o la causa no es de Operaciones, regístrale una justificación con estado Aceptada: sale del performance ajustado (el general no cambia). En revisión o Rechazada sigue como No cumple. Marca varias para justificarlas juntas.':'',
     tabla('nc',[CO.guia,CO.fec,CO.ges,CO.cli,CO.ciu,CO.ini,CO.ven,CO.fin,CO.dia,CO.hor,CO.des,cCaso(T),cDato(T,'motivo','Motivo','largo'),cDato(T,'nota','Detalle','largo'),CO.evi,cAcc(T)],l,{o:8,d:-1,sel:T,vacio:todas.length?'Todas las que no cumplían ya están justificadas.':'Todas las guías medidas cumplieron la promesa.'}))
   +caja('Pasaron a cumple por justificación','Superaron las '+E(S.cfg.promesa)+' horas, pero su justificación fue aceptada y ya cuentan como Cumple. Para devolverlas a No cumple, actualiza la justificación a Rechazada.',
     tabla('ncj',[CO.guia,CO.fec,CO.ges,CO.cli,CO.ciu,CO.fin,CO.dia,CO.hor,CO.cum,cDato(T,'motivo','Motivo','largo'),cDato(T,'nota','Detalle','largo'),CO.evi,cDato(T,'usuario','Registró'),cAcc(T)],todas.filter(function(g){return g.porJust}),{o:5,d:-1,sel:T,vacio:'Todavía no hay justificaciones aceptadas en esta selección.'}));
@@ -1305,8 +1306,8 @@ function diapositivas(){
   s.push('<div class="dia portada"><div class="pl"><img alt="oBoticário" src="'+L.b+'"><img alt="Quick" src="'+L.q+'"></div><h1>Resultados de entregas</h1><p>'+E(nPeriodo())+(nLugar()?'<br>'+E(nLugar()):'')+'</p></div>');
   if(!m.n){pon('Sin gestiones en esta selección','');return s}
   var ant=anterior(),dif=ant&&ant.m.perf!=null&&m.perf!=null?(m.perf-ant.m.perf)*100:null;
-  pon(m.perf==null?num(m.n)+' guías gestionadas':pct(m.perf)+' de las entregas cumplió las '+E(S.cfg.promesa)+' horas',
-    '<div class="gran">'+fic('Gestionadas',num(m.n),'','z')+fic('Entregadas',num(m.ent),pct(m.ent/m.n)+' de lo gestionado','v')+fic('Cumplen',num(m.ok),'','v')+fic('No cumplen',num(m.no),'','r')+fic('Tiempo promedio',hrs(m.prom),'','a')+'</div>'+reparto(m),
+  pon(m.perf==null?num(m.n)+' guías gestionadas':pct(m.cru)+' general y '+pct(m.perf)+' ajustado en la promesa de '+E(S.cfg.promesa)+' horas',
+    '<div class="gran">'+fic('Gestionadas',num(m.n),'','z')+fic('Entregadas',num(m.ent),pct(m.ent/m.n)+' de lo gestionado','v')+fic('Cumplen',num(m.ok),'','v')+fic('No cumplen',num(m.no),'','r')+(m.just?fic('Justificadas',num(m.just),'Fuera del ajustado','a'):'')+fic('Tiempo promedio',hrs(m.prom),'','a')+'</div>'+reparto(m),
     dif==null?'':(dif>=0?'Sube ':'Baja ')+Math.abs(dif).toFixed(1).replace('.',',')+' puntos frente a '+ant.n+' ('+pct(ant.m.perf)+')');
   var d=ptsDia(l),mx=d.slice().sort(function(a,b){return b.y-a.y})[0];
   if(d.length>1)pon('El día con más gestiones fue el '+mx.x+', con '+num(mx.y),linea(d,1160,430),'Las franjas grises son domingos y festivos.');
@@ -1317,10 +1318,10 @@ function diapositivas(){
     pon(peor&&medir(c[peor]).perf<1?E(peor)+' es la ciudad por reforzar, con '+pct(medir(c[peor]).perf):'Cumplimiento por ciudad',LEY+medBarras(c,cs),'El largo es la cantidad de entregas; el número, el performance.');
   }
   var gt=grupos(ges,function(g){return g.gestion});
-  if(gt.General&&gt.Tienda)pon('Gestión general y tiendas','<div class="par">'+['General','Tienda'].map(function(k){var x=medir(gt[k]);return '<section class="'+(k==='Tienda'?'t':'g')+'"><h3>'+(k==='Tienda'?'Tiendas':'General')+'</h3><div class="n">'+pct(x.perf)+'</div><p>'+num(x.ok)+' cumplen y '+num(x.no)+' no cumplen</p><dl><dt>Gestionadas</dt><dd>'+num(x.n)+'</dd><dt>Entregadas</dt><dd>'+num(x.ent)+'</dd><dt>Entregas parciales</dt><dd>'+num(x.par)+'</dd><dt>Bodega no entrega</dt><dd>'+num(x.bne)+'</dd><dt>Tiempo promedio</dt><dd>'+hrs(x.prom)+'</dd></dl></section>'}).join('')+'</div>');
+  if(gt.General&&gt.Tienda)pon('Gestión general y tiendas','<div class="par">'+['General','Tienda'].map(function(k){var x=medir(gt[k]);return '<section class="'+(k==='Tienda'?'t':'g')+'"><h3>'+(k==='Tienda'?'Tiendas':'General')+'</h3><div class="n">'+pct(x.cru)+'</div><p>General (data). Ajustado: <b>'+pct(x.perf)+'</b></p><p>'+num(x.ok)+' cumplen y '+num(x.no)+' no cumplen'+(x.just?', '+num(x.just)+' justificadas':'')+'</p><dl><dt>Gestionadas</dt><dd>'+num(x.n)+'</dd><dt>Entregas efectivas</dt><dd>'+num(x.ent)+'</dd><dt>Bodega no entrega</dt><dd>'+num(x.bne)+'</dd><dt>Tiempo promedio</dt><dd>'+hrs(x.prom)+'</dd></dl></section>'}).join('')+'</div>');
   if(no.length){
     var cn=grupos(no,function(g){return g.ciudad}),ju=m.just;
-    pon(num(no.length)+(no.length===1?' entrega superó':' entregas superaron')+' las '+E(S.cfg.promesa)+' horas','<div class="dos"><div><h3>Días vencidos</h3>'+retrasos(no)+'</div><div><h3>Por ciudad</h3>'+conteo(cn,porN(cn).slice(0,10),'var(--azul)')+'</div></div>',ju?num(ju)+(ju===1?' más pasó':' más pasaron')+' a cumple por justificación aceptada. Sin justificaciones el performance sería '+pct(m.aj):'');
+    pon(num(no.length)+(no.length===1?' entrega superó':' entregas superaron')+' las '+E(S.cfg.promesa)+' horas','<div class="dos"><div><h3>Días vencidos</h3>'+retrasos(no)+'</div><div><h3>Por ciudad</h3>'+conteo(cn,porN(cn).slice(0,10),'var(--azul)')+'</div></div>',ju?num(ju)+(ju===1?' más tiene':' más tienen')+' justificación aceptada y salen del performance ajustado ('+pct(m.perf)+'). El general es '+pct(m.cru)+'.':'');
   }
   if(nov.length){
     var bt0=nov.filter(function(g){return g.est==='Bodega no entrega'}),b=bt0.slice(0,8),nn=grupos(nov,function(g){return g.nov});
