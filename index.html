@@ -902,7 +902,7 @@ function formulario(guias,tipo){
   +(tipo==='Siniestro'?'<label class="campo">Valor en pesos<input name="valor" type="number" min="0" value="'+E(u.valor||'')+'"></label>':'')
   +'<label class="campo todo">'+(tipo==='Nota'?'Anotación':'Detalle')+'<textarea name="nota" rows="3" maxlength="1500"'+(tipo==='Nota'?' required':'')+'></textarea></label>'
   +'<div class="campo todo"><span>Evidencias (opcional, hasta 3 fotos o PDF)</span><input type="file" name="evid" multiple accept="image/*,application/pdf" data-evid><div class="evl nota" aria-live="polite">Las fotos se reducen antes de guardarse. PDF de máximo 2 MB.</div></div>'
-  +'<label class="chk todo"><input type="checkbox" name="visible"'+(tipo==='Nota'?'':' checked')+'><span>Mostrar este detalle en la copia del cliente. El estado y el motivo salen siempre'+(tipo==='Nota'?', salvo en las notas.':'.')+'</span></label><div class="todo"><button class="b p">Guardar'+(guias.length>1?' en '+guias.length+' guías':'')+'</button></div></form>';
+  +'<label class="chk todo"><input type="checkbox" name="visible"'+(tipo==='Nota'?'':' checked')+'><span>Mostrar este detalle y las evidencias en la copia del cliente. El estado y el motivo salen siempre'+(tipo==='Nota'?', salvo en las notas.':'.')+'</span></label><div class="todo"><button class="b p">Guardar'+(guias.length>1?' en '+guias.length+' guías':'')+'</button></div></form>';
 }
 function guardarCaso(f){
   var v=function(k){return f.elements[k]?f.elements[k].value.trim():''},guias=f.dataset.g.split(',');
@@ -947,7 +947,7 @@ function verEvidencia(id){
   return p.then(function(r){
     var b=atob(r.datos),a=new Uint8Array(b.length);for(var i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
     var url=URL.createObjectURL(new Blob([a],{type:r.tipo||'application/octet-stream'}));
-    var d=$('#modal');d.innerHTML='<div class="dt"><h2>'+E(r.nombre)+'</h2><button class="b s" data-a="cerrar">Cerrar</button></div><div class="dc evver">'+((String(r.tipo).indexOf('image/')===0)?'<img alt="'+E(r.nombre)+'" src="'+url+'">':'<iframe title="'+E(r.nombre)+'" src="'+url+'"></iframe>')+'<p><a class="b" href="'+url+'" download="'+E(r.nombre)+'">Descargar</a> <a class="b s" href="'+url+'" target="_blank" rel="noopener">Abrir en otra pestaña</a></p><p class="nota">Subida por '+E(m.usuario||'')+' el '+fFH(P(m.registro))+'.</p></div>';
+    var d=$('#modal');d.innerHTML='<div class="dt"><h2>'+E(r.nombre)+'</h2><button class="b s" data-a="cerrar">Cerrar</button></div><div class="dc evver">'+((String(r.tipo).indexOf('image/')===0)?'<img alt="'+E(r.nombre)+'" src="'+url+'">':'<iframe title="'+E(r.nombre)+'" src="'+url+'"></iframe>')+'<p><a class="b" href="'+url+'" download="'+E(r.nombre)+'">Descargar</a> <a class="b s" href="'+url+'" target="_blank" rel="noopener">Abrir en otra pestaña</a></p>'+(m.usuario?'<p class="nota">Subida por '+E(m.usuario)+' el '+fFH(P(m.registro))+'.</p>':'')+'</div>';
     if(!d.open)d.showModal();
   },function(e){aviso(e.message,1)});
 }
@@ -1031,7 +1031,7 @@ function dialogoCopia(){
   var ms=mesesHay();
   $('#modal').innerHTML='<div class="dt"><div><h2>Generar copia para el cliente</h2></div><button class="b s" data-a="cerrar">Cerrar</button></div><div class="dc"><p class="nota">Descarga un archivo HTML independiente. El cliente puede filtrar, buscar guías y descargar Excel, pero no editar ni ver tu Google Sheets.</p><br><form class="form" data-f="copia"><label class="campo">Mes<select name="mes"><option value="">Todos</option>'+ms.map(function(m){return '<option value="'+m+'"'+(m===S.f.mes?' selected':'')+'>'+E(frase(nMes(m)))+'</option>'}).join('')+'</select></label><label class="campo">Corte de semana<select name="sem"></select></label>'
   +'<label class="campo">Ciudad<select name="ciudad">'+opCiudad(S.f.ciudad)+'</select></label><label class="campo">Gestión<select name="gestion">'+opGestion(S.f.gestion)+'</select></label>'
-  +'<p class="nota todo">Si eliges un corte, la copia abre en ese corte y lleva también el acumulado de su mes.</p><label class="chk todo"><input type="checkbox" name="abiertos" checked><span>Incluir devoluciones, siniestros e investigaciones abiertas de otras fechas</span></label><label class="chk todo"><input type="checkbox" name="val"><span>Incluir la pestaña Validación con los servicios que siguen abiertos</span></label><p class="aviso todo" id="cuenta"></p><div class="todo"><button class="b p">Descargar copia</button></div></form></div>';
+  +'<p class="nota todo">Si eliges un corte, la copia abre en ese corte y lleva también el acumulado de su mes.</p><label class="chk todo"><input type="checkbox" name="abiertos" checked><span>Incluir devoluciones, siniestros e investigaciones abiertas de otras fechas</span></label><label class="chk todo"><input type="checkbox" name="val"><span>Incluir la pestaña Validación con los servicios que siguen abiertos</span></label><label class="chk todo"><input type="checkbox" name="evi" checked><span>Incluir las evidencias (fotos y PDF) de los registros visibles para el cliente</span></label><p class="aviso todo" id="cuenta"></p><div class="todo"><button class="b p">Descargar copia</button></div></form></div>';
   $('#modal').showModal();
   var f=$('[data-f=copia]');
   f.elements.mes.onchange=function(){semCopia(f,'')};semCopia(f,S.f.sem);f.oninput=function(){contarCopia(f)};
@@ -1047,18 +1047,33 @@ function elegidas(f){
     return t(g.fg)||t(g.pbne)||ch('abiertos')&&(g.est==='Devolución'&&!g.casos['Devolución']||abierto(g,'Devolución')||abierto(g,'Siniestro')||invAbierta(g));
   });
 }
+function evidCopia(l){var ids={};l.forEach(function(g){g.hist.forEach(function(e){if(!e.anulado&&e.visible!=='no')ids[e.id]=1})});return (S.evid||[]).filter(function(x){return String(x.eventos).split(',').some(function(i){return ids[i]})}).map(function(x){return Object.assign({},x,{eventos:String(x.eventos).split(',').filter(function(i){return ids[i]}).join(',')})})}
 function contarCopia(f){
   var l=elegidas(f),n=0;l.forEach(function(g){g.hist.forEach(function(e){if(!e.anulado&&e.visible==='no')n++})});
-  $('#cuenta').textContent='La copia lleva '+num(l.length)+' guías con nombre, documento, teléfono y dirección de los destinatarios. Compártela solo con Boticario.'+(n?' '+n+(n===1?' nota interna queda':' notas internas quedan')+' por fuera.':'');
+  var xe=f.elements.evi.checked?evidCopia(l):[],kb=xe.reduce(function(s,x){return s+(+x.tamano||0)},0)/1024;
+  $('#cuenta').textContent='La copia lleva '+num(l.length)+' guías con nombre, documento, teléfono y dirección de los destinatarios. Compártela solo con Boticario.'+(n?' '+n+(n===1?' nota interna queda':' notas internas quedan')+' por fuera.':'')+(xe.length?' Lleva '+num(xe.length)+(xe.length===1?' evidencia':' evidencias')+' (unos '+(kb>1024?(kb/1024).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(kb))+' KB')+' más).':'');
 }
 function generarCopia(f){
-  var l=elegidas(f),cols=S.cols.filter(function(c){return !OCULTAS[c]&&l.some(function(g){return g.r[c]})}).concat('_bne_previa'),ev=[];
+  var l=elegidas(f),xe=f.elements.evi.checked?evidCopia(l):[],b=$('button.p',f),tb=b?b.textContent:'';
+  if(!xe.length)return Promise.resolve(armarCopia(f,l,[]));
+  if(b){b.disabled=true;b.textContent='Reuniendo evidencias…'}
+  var i=0,fuera=0,sale=[];
+  function sig(){
+    if(i>=xe.length)return Promise.resolve();
+    var x=xe[i++];if(b)b.textContent='Reuniendo evidencias '+i+' de '+xe.length+'…';
+    var p=x.datos?Promise.resolve(x.datos):CACHEV[x.id]?Promise.resolve(CACHEV[x.id].datos):servidor('leerEvidencia',x.id).then(function(r){CACHEV[x.id]=r;return r.datos});
+    return p.then(function(d){sale.push({id:x.id,eventos:x.eventos,guias:x.guias,nombre:x.nombre,tipo:x.tipo,tamano:x.tamano,registro:x.registro,usuario:'',datos:d})},function(){fuera++}).then(sig);
+  }
+  return sig().then(function(){var h=armarCopia(f,l,sale);if(fuera)aviso(fuera+(fuera===1?' evidencia no se pudo incluir':' evidencias no se pudieron incluir'),1);return h},function(e){if(b){b.disabled=false;b.textContent=tb}aviso(e.message,1)});
+}
+function armarCopia(f,l,evid){
+  var cols=S.cols.filter(function(c){return !OCULTAS[c]&&l.some(function(g){return g.r[c]})}).concat('_bne_previa'),ev=[];
   l.forEach(function(g){g.hist.forEach(function(e){
     if(e.anulado||e.tipo==='Nota'&&e.visible==='no')return;
     ev.push({id:e.id,registro:'',usuario:'',guia:e.guia,tipo:e.tipo,estado:e.estado,fecha:e.fecha,responsable:e.responsable,motivo:e.motivo,valor:e.valor,nota:e.visible==='no'?'':e.nota,visible:'si',ref:''});
   })});
   var v=function(k){return f.elements[k].value};
-  var d={cols:cols,filas:l.map(function(g){return cols.map(function(c){return g.r[c]||''})}),eventos:ev,cfg:S.cfg,meses:mesCopia(f)?[mesCopia(f)]:null,sems:mesCopia(f)?semanasHay(mesCopia(f)):null,f:{mes:mesCopia(f),sem:v('sem'),ciudad:v('ciudad'),gestion:v('gestion')},conVal:f.elements.val.checked,generado:isoh(ahora())};
+  var d={cols:cols,filas:l.map(function(g){return cols.map(function(c){return g.r[c]||''})}),eventos:ev,cfg:S.cfg,meses:mesCopia(f)?[mesCopia(f)]:null,sems:mesCopia(f)?semanasHay(mesCopia(f)):null,f:{mes:mesCopia(f),sem:v('sem'),ciudad:v('ciudad'),gestion:v('gestion')},conVal:f.elements.val.checked,evid:evid,generado:isoh(ahora())};
   var et=function(t,a,c){return '<'+t+a+'>'+c+'<\/'+t+'>'};
   var h='<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Informe Boticario · Quick</title>'+et('style',' id="css"',$('#css').textContent)+'</head><body><div id="app"></div>'
   +et('script',' type="application/json" id="datos"',JSON.stringify(d).replace(/</g,'\\u003c'))+et('script',' id="logos" type="application/json"',$('#logos').textContent)+et('script',' id="js"',$('#js').textContent)+'</body></html>';
