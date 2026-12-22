@@ -304,7 +304,7 @@ function calcular(){
     g.tienda=llano(r['Tipo canal'])==='nl'||/^oboticario\s*-/i.test(r.Cliente||'');
     g.gestion=g.tienda?'Tienda':'General';
     g.ciudad=nCiudad(r.Ciudad);
-    g.nov=frase(r.Novedad);g.conNov=!!g.nov&&llano(g.nov)!=='sin novedad';
+    g.nov=frase(r.Novedad);g.conNov=!!g.nov&&llano(g.nov)!=='sin novedad'&&llano(g.nov).indexOf('parcial')<0;
     g.desc=String(r['Descripcion de novedad']||'').trim();
     var inv=P(r.investigacion),fin=P(r.finalizado),cre=P(r['Fecha de creacion']),bod=P(r.en_bodega),prev=P(r._bne_previa);
     var bne=g.est==='Bodega no entrega',caso=c.u['Bodega no entrega'];
@@ -338,7 +338,6 @@ function calcular(){
     if(m){
       g.unid=m[2]+' de '+m[3];
       if(m[1]!==g.guia) g.alertas.push('La descripción menciona otra guía: '+m[1]);
-      if(g.est==='Entregada'&&m[2]===m[3]&&llano(g.nov)==='entrega parcial') g.alertas.push('Marcada como entrega parcial, pero la descripción reporta '+g.unid+' unidades');
     }
     if(g.est==='Entregada'&&!g.conNov&&NOENT.test(g.desc)) g.alertas.push('Cerrada sin novedad, pero la descripción sugiere que no se entregó');
     if(inv!=null&&bod!=null&&bod>inv&&g.est==='Entregada'&&prev==null) g.alertas.push('Volvió a bodega después de la investigación; el tiempo cuenta desde la investigación');
@@ -488,8 +487,8 @@ function hojaGuias(nombre,l){
   var cs=colsUtiles();
   return {nombre:nombre,cols:['Guia'].concat(editable()?EXTRA:EXTRA.slice(0,-1),cs),filas:l.map(function(g){return [g.guia].concat(extraDe(g),cs.map(function(c){return g.r[c]||''}))})};
 }
-function filaMed(n,m){return [n,m.n,m.ent,m.sin,m.par,m.bne,m.otras,m.ok,m.no,m.perf==null?'':m.perf,m.aj==null?'':m.aj,m.prom==null?'':Math.round(m.prom*100)/100]}
-var CMED=['Gestionadas','Entregadas','Entregadas sin novedad','Entregas parciales','Bodega no entrega','Devolución o investigación','Cumplen','No cumplen','Performance','Performance sin justificaciones','Promedio horas'];
+function filaMed(n,m){return [n,m.n,m.ent,m.bne,m.otras,m.ok,m.no,m.perf==null?'':m.perf,m.aj==null?'':m.aj,m.prom==null?'':Math.round(m.prom*100)/100]}
+var CMED=['Gestionadas','Entregas efectivas','Bodega no entrega','Devolución o investigación','Cumplen','No cumplen','Performance','Performance sin justificaciones','Promedio horas'];
 function excelCompleto(){
   var l=periodo(),vis=S.modo==='cliente'&&!S.conVal?l.filter(function(g){return g.est!=='Validación'}):l,c=grupos(l,function(g){return g.ciudad}),t=grupos(l,function(g){return g.gestion}),w=grupos(l,function(g){return lunes(g.fg)});
   var res=[filaMed('Total '+nPeriodo(),medir(l))].concat(Object.keys(t).map(function(k){return filaMed('Gestión '+k,medir(t[k]))}),Object.keys(c).sort().map(function(k){return filaMed('Ciudad '+k,medir(c[k]))}),Object.keys(w).sort().map(function(k){return filaMed('Corte '+nSem(+k),medir(w[k]))}));
@@ -647,14 +646,14 @@ function caja(t,sub,cuerpo,acc){return '<section class="caja"><div class="cab"><
 function fic(n,v,s,c){return '<div class="fic '+(c||'')+'"><span>'+n+'</span><b>'+v+'</b>'+(s?'<small>'+s+'</small>':'')+'</div>'}
 function tira(l){return '<section class="tira">'+l.join('')+'</section>'}
 /* Partes de lo gestionado: siempre suman el total */
-var PARTES=[['sin','Entregadas sin novedad','var(--ok)'],['par','Entregas parciales','var(--ambar)'],['bne','Bodega no entrega','var(--morado)'],['otras','Devolución o investigación','var(--azul)']];
+var PARTES=[['sin','Entregas efectivas','var(--ok)'],['par','Entregadas con novedad','var(--ambar)'],['bne','Bodega no entrega','var(--morado)'],['otras','Devolución o investigación','var(--azul)']];
 function reparto(m){
   var p=PARTES.filter(function(x){return m[x[0]]});
-  return '<div class="rep">'+p.map(function(x){return '<i style="flex:'+m[x[0]]+' 1 0;background:'+x[2]+'" data-tip="'+x[1]+': '+num(m[x[0]])+' ('+pct(m[x[0]]/m.n)+')"></i>'}).join('')+'</div><div class="repl">'+PARTES.map(function(x){return '<div><i style="background:'+x[2]+'"></i><span>'+x[1]+'</span><b>'+num(m[x[0]])+'</b></div>'}).join('')+'<div class="tot"><span>Total gestionadas</span><b>'+num(m.n)+'</b></div></div>';
+  return '<div class="rep">'+p.map(function(x){return '<i style="flex:'+m[x[0]]+' 1 0;background:'+x[2]+'" data-tip="'+x[1]+': '+num(m[x[0]])+' ('+pct(m[x[0]]/m.n)+')"></i>'}).join('')+'</div><div class="repl">'+PARTES.filter(function(x){return x[0]!=='par'||m.par}).map(function(x){return '<div><i style="background:'+x[2]+'"></i><span>'+x[1]+'</span><b>'+num(m[x[0]])+'</b></div>'}).join('')+'<div class="tot"><span>Total gestionadas</span><b>'+num(m.n)+'</b></div></div>';
 }
 function tablaMed(n,l,pie){
-  function f(k,m){return '<tr><td>'+E(k)+'</td>'+[num(m.n),num(m.sin),num(m.par),num(m.bne),num(m.otras),num(m.ok),num(m.no)].map(function(x){return '<td class="num">'+x+'</td>'}).join('')+'<td class="num">'+celPerf(m)+'</td><td class="num">'+hrs(m.prom)+'</td></tr>'}
-  return '<div class="rod"><table><thead><tr class="gr"><th></th><th colspan="5">Lo gestionado</th><th colspan="4">Promesa de '+E(S.cfg.promesa)+' h, sobre entregas</th></tr><tr><th>'+n+'</th>'+['Gestionadas','Sin novedad','Parciales','Bodega no entrega','Devol. o investig.','Cumplen','No cumplen','Performance','Promedio'].map(function(x){return '<th class="num">'+x+'</th>'}).join('')+'</tr></thead><tbody>'+l.map(function(x){return f(x[0],x[1])}).join('')+'</tbody>'+(pie?'<tfoot>'+f(pie[0],pie[1])+'</tfoot>':'')+'</table></div>';
+  function f(k,m){return '<tr><td>'+E(k)+'</td>'+[num(m.n),num(m.sin),num(m.bne),num(m.otras),num(m.ok),num(m.no)].map(function(x){return '<td class="num">'+x+'</td>'}).join('')+'<td class="num">'+celPerf(m)+'</td><td class="num">'+hrs(m.prom)+'</td></tr>'}
+  return '<div class="rod"><table><thead><tr class="gr"><th></th><th colspan="4">Lo gestionado</th><th colspan="4">Promesa de '+E(S.cfg.promesa)+' h, sobre entregas</th></tr><tr><th>'+n+'</th>'+['Gestionadas','Entregas efectivas','Bodega no entrega','Devol. o investig.','Cumplen','No cumplen','Performance','Promedio'].map(function(x){return '<th class="num">'+x+'</th>'}).join('')+'</tr></thead><tbody>'+l.map(function(x){return f(x[0],x[1])}).join('')+'</tbody>'+(pie?'<tfoot>'+f(pie[0],pie[1])+'</tfoot>':'')+'</table></div>';
 }
 function celPerf(m){return m.perf==null?'—':'<span class="mini"><i style="width:'+m.perf*100+'%"></i></span>'+pct(m.perf)}
 var ICO={menu:'M4 6h16M4 12h16M4 18h16',resumen:'M4 13h6V4H4zM14 20h6V4h-6zM4 20h6v-3H4z',ciudades:'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.800 7 11 7 11zM12 12.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',nocumplen:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',novedades:'M12 4l9 16H3zM12 10v4M12 17v.100',bne:'M3 9l9-5 9 5v11H3zM9 13l6 5M15 13l-6 5',devoluciones:'M9 7L4 12l5 5M4 12h11a5 5 0 0 0 5-5V5',siniestros:'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM12 8v4M12 15.500v.100',investigacion:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',validacion:'M4 12l5 5L20 6',detalle:'M4 5h16v14H4zM4 10h16M4 15h16M10 5v14',historial:'M4 12a8 8 0 1 0 3-6.200L4 8M4 4v4h4M12 8v4l3 2',config:'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',filtros:'M3 5h18l-7 8v6l-4-2v-4z',ampliar:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',presentar:'M3 4h18v12H3zM12 16v4M8 20h8M10 8l4 2-4 2z',subir:'M12 16V4M7 9l5-5 5 5M4 20h16',excel:'M12 4v12M7 11l5 5 5-5M4 20h16',copia:'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6'};
@@ -691,7 +690,7 @@ VER.resumen=function(){
   var h='<div class="kpis"><section class="caja hero"><h2>Performance de entregas</h2><div class="n">'+pct(m.perf)+'</div><div class="medidor"><i style="width:'+(m.perf||0)*100+'%"></i></div><ul><li><b>'+num(m.ok)+'</b><span>cumplen las '+E(S.cfg.promesa)+' h</span></li><li><b class="rojo">'+num(m.no)+'</b><span>no cumplen</span></li><li><b>'+hrs(m.prom)+'</b><span>tiempo promedio</span></li></ul>'
   +(m.just?'<p class="nota">Incluye '+m.just+(m.just===1?' guía que pasó a cumplir por justificación aceptada':' guías que pasaron a cumplir por justificación aceptada')+'. Sin justificaciones sería '+pct(m.aj)+'.</p>':'')
   +(dif!=null?'<p class="nota">'+(dif>=0?'↑ ':'↓ ')+Math.abs(dif).toFixed(1).replace('.',',')+' puntos frente a '+ant.n+' ('+pct(ant.m.perf)+' sobre '+num(ant.m.ind)+' entregas)</p>':'')+'</section>'
-  +'<section class="caja"><div class="cab"><div><h2>'+num(m.n)+' guías gestionadas</h2><p>Entregadas en total: '+num(m.ent)+(m.par?' ('+num(m.sin)+' sin novedad más '+num(m.par)+' parciales)':'')+'. Con novedad: '+num(m.nov)+(S.f.sem?'. Acumulado del mes: '+num(medir(delMes()).n)+' gestionadas':'')+'.</p></div></div>'+reparto(m)+'</section></div>';
+  +'<section class="caja"><div class="cab"><div><h2>'+num(m.n)+' guías gestionadas</h2><p>Entregas efectivas: '+num(m.ent)+(m.par?' ('+num(m.par)+' con novedad)':'')+'. Con novedad: '+num(m.nov)+(S.f.sem?'. Acumulado del mes: '+num(medir(delMes()).n)+' gestionadas':'')+'.</p></div></div>'+reparto(m)+'</section></div>';
   h+=caja('Gestiones por '+{dia:'día',sem:'semana',mes:'mes'}[S.serie],S.serie==='dia'?'Las franjas grises son domingos y festivos. Pasa el cursor para ver el cumplimiento de cada día.':'Incluye todo el histórico de la ciudad y la gestión elegidas.','<div id="serie"></div>',
     '<div class="seg">'+[['dia','Día'],['sem','Semana'],['mes','Mes']].map(function(x){return '<button data-a="serie" data-v="'+x[0]+'" aria-pressed="'+(S.serie===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>');
   var ss=semanasHay(S.f.mes).reverse(),lg=lugar(),mes=S.f.mes,el=semsSel();
@@ -776,7 +775,7 @@ VER.nocumplen=function(){
 VER.novedades=function(){
   var l=periodo().filter(function(g){return g.conNov}),n=grupos(l,function(g){return g.nov}),c=grupos(l,function(g){return g.ciudad}),T='Devolución';
   var sin=l.filter(function(g){return g.est==='Bodega no entrega'&&!g.casos[T]&&g.ebne==='Sin entregar'}).length;
-  return tira([fic('Con novedad',num(l.length),num(l.filter(function(g){return g.est==='Entregada'}).length)+' entregas parciales y '+num(l.filter(function(g){return g.est==='Bodega no entrega'}).length)+' en bodega no entrega','a'),fic('Pendientes de confirmar',num(conEstado(l,T,'Pendiente confirmación del cliente')),'Esperan respuesta del cliente'),fic('En proceso de devolución',num(conEstado(l,T,'En proceso de devolución'))),fic('Devueltas',num(conEstado(l,T,'Devuelta al cliente')),'','v'),fic('Sin definir',num(sin),'En bodega no entrega y sin devolución registrada')])
+  return tira([fic('Con novedad',num(l.length),num(l.filter(function(g){return g.est==='Bodega no entrega'}).length)+' en bodega no entrega','a'),fic('Pendientes de confirmar',num(conEstado(l,T,'Pendiente confirmación del cliente')),'Esperan respuesta del cliente'),fic('En proceso de devolución',num(conEstado(l,T,'En proceso de devolución'))),fic('Devueltas',num(conEstado(l,T,'Devuelta al cliente')),'','v'),fic('Sin definir',num(sin),'En bodega no entrega y sin devolución registrada')])
   +'<div class="dos">'+caja('Por novedad','',conteo(n,porN(n),'var(--morado)'))+caja('Por ciudad','',conteo(c,porN(c),VUN))+'</div>'
   +caja('Guías con novedad','La descripción es la que quedó escrita al cerrar el servicio.',
     tabla('nv',[CO.guia,CO.fec,CO.ges,CO.cli,CO.ciu,CO.nov,CO.des,{n:'Unidades reportadas',v:function(g){return g.unid||''}},CO.fin,CO.cum,cCaso(T),cCaso('Siniestro'),cCaso('Novedad','Seguimiento'),cAcc('Novedad')],l,{o:1,d:-1,sel:T}));
