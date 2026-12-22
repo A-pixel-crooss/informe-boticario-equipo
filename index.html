@@ -182,6 +182,8 @@ body.arrastra{cursor:col-resize;user-select:none}
 .evver iframe{width:100%;height:70vh;border:1px solid var(--linea);border-radius:8px;margin-bottom:12px}
 .form input[type=file]{padding:8px;border:1px dashed var(--v5);border-radius:8px;background:var(--v1)}
 .evl{margin-top:4px}
+
+.csem{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 14px;margin-top:6px;font-weight:400}.multi .pop label.smes{border-top:1px solid var(--linea);margin-top:4px;font-weight:600}
 </style>
 </head>
 <body>
@@ -354,7 +356,7 @@ function enLugar(g){return(!S.f.ciudad||g.ciudad===S.f.ciudad)&&(!S.f.gestion||g
 /* S.f.sem guarda una o varias semanas (sus lunes) separadas por coma */
 function semsSel(){return String(S.f.sem||'').split(',').filter(Boolean).map(Number)}
 function mesFiltro(){var s=semsSel();return S.f.mes||(s.length?mesDe(Math.min.apply(null,s)+6*DIA):'')}
-function enFecha(t){var s=semsSel();return t!=null&&(s.length?s.indexOf(lunes(t))>=0:!S.f.mes||mesDe(t)===S.f.mes)}
+function enFecha(t){var s=semsSel();return t!=null&&(s.length?s.indexOf(lunes(t))>=0&&(!S.f.smes||!S.f.mes||mesDe(t)===S.f.mes):!S.f.mes||mesDe(t)===S.f.mes)}
 function lugar(){return G.filter(enLugar)}
 function periodo(){return G.filter(function(g){return enLugar(g)&&enFecha(g.fg)})}
 function gestionadas(l){return l.filter(function(g){return g.est!=='Validación'&&g.est!=='Cancelada'})}
@@ -374,7 +376,8 @@ function mesCompleto(m){return !S.meses||S.meses.indexOf(m)>=0}
 function semCompleta(s){return !S.sems||S.sems.indexOf(+s)>=0}
 function mesesHay(){return Object.keys(grupos(G.filter(function(g){return g.fg!=null}),function(g){return mesDe(g.fg)})).filter(mesCompleto).sort().reverse()}
 function semanasHay(mes){var m={};G.forEach(function(g){if(g.fg!=null&&(!mes||mesDe(g.fg)===mes))m[lunes(g.fg)]=1});return Object.keys(m).map(Number).filter(semCompleta).sort(function(a,b){return b-a})}
-function nPeriodo(){var s=semsSel().sort(function(a,b){return a-b});return s.length===1?'Corte del '+nSem(s[0]):s.length?s.length+' cortes: '+s.map(nSem).join(', '):S.f.mes?frase(nMes(S.f.mes)):'Todo el histórico'}
+function nPeriodo0(){var s=semsSel().sort(function(a,b){return a-b});return s.length===1?'Corte del '+nSem(s[0]):s.length?s.length+' cortes: '+s.map(nSem).join(', '):S.f.mes?frase(nMes(S.f.mes)):'Todo el histórico'}
+function nPeriodo(){var t=nPeriodo0();return semsSel().length&&S.f.smes&&S.f.mes?t+' (solo días de '+nMes(S.f.mes).toLowerCase()+')':t}
 function nLugar(){return [S.f.ciudad,S.f.gestion&&(S.f.gestion==='Tienda'?'tiendas':'gestión general')].filter(Boolean).join(', ')}
 
 /* ===== 4. Leer el archivo CSV ===== */
@@ -1029,21 +1032,35 @@ function vigilar(){
 /* ===== 10. Copia para el cliente ===== */
 function dialogoCopia(){
   var ms=mesesHay();
-  $('#modal').innerHTML='<div class="dt"><div><h2>Generar copia para el cliente</h2></div><button class="b s" data-a="cerrar">Cerrar</button></div><div class="dc"><p class="nota">Descarga un archivo HTML independiente. El cliente puede filtrar, buscar guías y descargar Excel, pero no editar ni ver tu Google Sheets.</p><br><form class="form" data-f="copia"><label class="campo">Mes<select name="mes"><option value="">Todos</option>'+ms.map(function(m){return '<option value="'+m+'"'+(m===S.f.mes?' selected':'')+'>'+E(frase(nMes(m)))+'</option>'}).join('')+'</select></label><label class="campo">Corte de semana<select name="sem"></select></label>'
+  $('#modal').innerHTML='<div class="dt"><div><h2>Generar copia para el cliente</h2></div><button class="b s" data-a="cerrar">Cerrar</button></div><div class="dc"><p class="nota">Descarga un archivo HTML independiente. El cliente puede filtrar, buscar guías y descargar Excel, pero no editar ni ver tu Google Sheets.</p><br><form class="form" data-f="copia"><label class="campo">Mes<select name="mes"><option value="">Todos</option>'+ms.map(function(m){return '<option value="'+m+'"'+(m===S.f.mes?' selected':'')+'>'+E(frase(nMes(m)))+'</option>'}).join('')+'</select></label><div class="campo todo">Semanas (si no marcas ninguna, va el mes completo)<div class="csem" id="csem"></div></div>'
   +'<label class="campo">Ciudad<select name="ciudad">'+opCiudad(S.f.ciudad)+'</select></label><label class="campo">Gestión<select name="gestion">'+opGestion(S.f.gestion)+'</select></label>'
-  +'<p class="nota todo">Si eliges un corte, la copia abre en ese corte y lleva también el acumulado de su mes.</p><label class="chk todo"><input type="checkbox" name="abiertos" checked><span>Incluir devoluciones, siniestros e investigaciones abiertas de otras fechas</span></label><label class="chk todo"><input type="checkbox" name="val"><span>Incluir la pestaña Validación con los servicios que siguen abiertos</span></label><label class="chk todo"><input type="checkbox" name="evi" checked><span>Incluir las evidencias (fotos y PDF) de los registros visibles para el cliente</span></label><p class="aviso todo" id="cuenta"></p><div class="todo"><button class="b p">Descargar copia</button></div></form></div>';
+  +'<label class="chk todo"><input type="checkbox" name="smes" checked><span>Solo días del mes elegido: si una semana cruza de mes (por ejemplo noviembre y diciembre), solo van los días del mes que elegiste</span></label><label class="chk todo"><input type="checkbox" name="solo" checked><span>Llevar solo las semanas marcadas. Si lo desmarcas, la copia lleva el mes completo y abre en esas semanas</span></label><label class="chk todo"><input type="checkbox" name="abiertos" checked><span>Incluir devoluciones, siniestros e investigaciones abiertas de otras fechas</span></label><label class="chk todo"><input type="checkbox" name="val"><span>Incluir la pestaña Validación con los servicios que siguen abiertos</span></label><label class="chk todo"><input type="checkbox" name="evi" checked><span>Incluir las evidencias (fotos y PDF) de los registros visibles para el cliente</span></label><p class="aviso todo" id="cuenta"></p><div class="todo"><button class="b p">Descargar copia</button></div></form></div>';
   $('#modal').showModal();
   var f=$('[data-f=copia]');
-  f.elements.mes.onchange=function(){semCopia(f,'')};semCopia(f,S.f.sem);f.oninput=function(){contarCopia(f)};
+  f.elements.mes.onchange=function(){semCopia(f,'')};semCopia(f,S.f.sem);f.elements.smes.checked=S.f.smes!==false;f.oninput=function(){contarCopia(f)};
 }
-function semCopia(f,v){f.elements.sem.innerHTML='<option value="">Todo el mes</option>'+semanasHay(f.elements.mes.value).map(function(s){return '<option value="'+s+'"'+(String(s)===String(v)?' selected':'')+'>'+nSem(s)+'</option>'}).join('');contarCopia(f)}
-function mesCopia(f){var s=f.elements.sem.value;return f.elements.mes.value||(s?mesDe(+s+6*DIA):'')}
+function semCopia(f,v){
+  var sel=String(v||'').split(',').filter(Boolean).map(Number),hay=semanasHay(f.elements.mes.value);
+  $('#csem').innerHTML=hay.slice().reverse().map(function(s){return '<label class="chk"><input type="checkbox" data-csem value="'+s+'"'+(sel.indexOf(s)>=0?' checked':'')+'><span>'+nSem(s)+'</span></label>'}).join('')||'<p class="nota">No hay semanas en este mes</p>';
+  contarCopia(f);
+}
+function semsCopia(f){return [].map.call(f.querySelectorAll('[data-csem]:checked'),function(i){return +i.value}).sort(function(a,b){return b-a})}
+function mesCopia(f){return f.elements.mes.value}
+function rangoCopia(f){
+  var mes=mesCopia(f),sel=semsCopia(f),solo=f.elements.solo.checked&&sel.length>0,smes=!!mes&&f.elements.smes.checked,ss=mes?semanasHay(mes):null;
+  return {mes:mes,sel:sel,solo:solo,smes:smes,dentro:function(x){
+    if(x==null)return false;
+    if(smes&&mesDe(x)!==mes)return false;
+    if(solo)return sel.indexOf(lunes(x))>=0;
+    return !ss||ss.indexOf(lunes(x))>=0;
+  },sems:solo?sel:ss};
+}
 function elegidas(f){
-  var v=function(k){return f.elements[k].value},ch=function(k){return f.elements[k].checked},mes=mesCopia(f),ss=semanasHay(mes);
+  var v=function(k){return f.elements[k].value},ch=function(k){return f.elements[k].checked},rg=rangoCopia(f);
   return G.filter(function(g){
     if(v('ciudad')&&g.ciudad!==v('ciudad')||v('gestion')&&g.gestion!==v('gestion'))return false;
     if(g.est==='Validación')return ch('val');
-    var t=function(x){return x!=null&&(!mes||ss.indexOf(lunes(x))>=0)};
+    var t=rg.dentro;
     return t(g.fg)||t(g.pbne)||ch('abiertos')&&(g.est==='Devolución'&&!g.casos['Devolución']||abierto(g,'Devolución')||abierto(g,'Siniestro')||invAbierta(g));
   });
 }
@@ -1072,8 +1089,8 @@ function armarCopia(f,l,evid){
     if(e.anulado||e.tipo==='Nota'&&e.visible==='no')return;
     ev.push({id:e.id,registro:'',usuario:'',guia:e.guia,tipo:e.tipo,estado:e.estado,fecha:e.fecha,responsable:e.responsable,motivo:e.motivo,valor:e.valor,nota:e.visible==='no'?'':e.nota,visible:'si',ref:''});
   })});
-  var v=function(k){return f.elements[k].value};
-  var d={cols:cols,filas:l.map(function(g){return cols.map(function(c){return g.r[c]||''})}),eventos:ev,cfg:S.cfg,meses:mesCopia(f)?[mesCopia(f)]:null,sems:mesCopia(f)?semanasHay(mesCopia(f)):null,f:{mes:mesCopia(f),sem:v('sem'),ciudad:v('ciudad'),gestion:v('gestion')},conVal:f.elements.val.checked,evid:evid,generado:isoh(ahora())};
+  var v=function(k){return f.elements[k].value},rg=rangoCopia(f);
+  var d={cols:cols,filas:l.map(function(g){return cols.map(function(c){return g.r[c]||''})}),eventos:ev,cfg:S.cfg,meses:rg.mes?[rg.mes]:null,sems:rg.sems,f:{mes:rg.mes,sem:rg.sel.join(','),smes:rg.smes,ciudad:v('ciudad'),gestion:v('gestion')},conVal:f.elements.val.checked,evid:evid,generado:isoh(ahora())};
   var et=function(t,a,c){return '<'+t+a+'>'+c+'<\/'+t+'>'};
   var h='<!DOCTYPE html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Informe Boticario · Quick</title>'+et('style',' id="css"',$('#css').textContent)+'</head><body><div id="app"></div>'
   +et('script',' type="application/json" id="datos"',JSON.stringify(d).replace(/</g,'\\u003c'))+et('script',' id="logos" type="application/json"',$('#logos').textContent)+et('script',' id="js"',$('#js').textContent)+'</body></html>';
@@ -1137,7 +1154,7 @@ function armazon(){
 }
 function multiSem(){
   var s=semsSel(),hay=semanasHay(S.f.mes),txt=!s.length?'Acumulado':s.length===1?nSem(s[0]):s.length+' semanas';
-  return '<div class="lab">Corte de semana<details class="multi" id="msem"><summary>'+E(txt)+'</summary><div class="pop"><label><input type="checkbox" data-semchk value=""'+(s.length?'':' checked')+'> Acumulado (todas)</label>'+hay.map(function(w){return '<label><input type="checkbox" data-semchk value="'+w+'"'+(s.indexOf(w)>=0?' checked':'')+'> '+nSem(w)+'</label>'}).join('')+(hay.length?'':'<p class="nota">Sin semanas</p>')+'</div></details></div>';
+  return '<div class="lab">Corte de semana<details class="multi" id="msem"><summary>'+E(txt)+'</summary><div class="pop"><label><input type="checkbox" data-semchk value=""'+(s.length?'':' checked')+'> Acumulado (todas)</label>'+hay.map(function(w){return '<label><input type="checkbox" data-semchk value="'+w+'"'+(s.indexOf(w)>=0?' checked':'')+'> '+nSem(w)+'</label>'}).join('')+(hay.length?'':'<p class="nota">Sin semanas</p>')+(S.f.mes?'<label class="smes"><input type="checkbox" data-smes'+(S.f.smes?' checked':'')+'> Solo días de '+E(nMes(S.f.mes).toLowerCase())+'</label>':'')+'</div></details></div>';
 }
 function disposicion(){
   $('.marco').classList.toggle('angosto',!S.lado);$('#bm').setAttribute('aria-expanded',!!S.lado);
@@ -1221,6 +1238,7 @@ function eventosPantalla(){
   document.addEventListener('change',function(e){
     var t=e.target,d=t.dataset;
     if(d.evid!==undefined){var fs=[].slice.call(t.files),m=revisarEvid(fs),l=t.parentNode.querySelector('.evl');l.className='evl '+(m?'aviso mal':'nota');l.textContent=m||(fs.length?fs.map(function(f){return f.name}).join(', '):'Las fotos se reducen antes de guardarse. PDF de máximo 2 MB.');if(m)t.value=''}
+    else if(d.smes!==undefined){S.f.smes=t.checked;pintar();var y=$('#msem');y.open=true;$('[data-smes]',y).focus()}
     else if(d.semchk!==undefined){var v=semsSel().filter(function(s){return s!==+t.value});if(t.checked)v.push(+t.value);if(t.value==='')v=[];S.f.sem=v.sort(function(a,b){return b-a}).join(',');pintar();var x=$('#msem');x.open=true;$('input[value="'+t.value+'"]',x).focus()}
     else if(d.fil){S.f[d.fil]=t.value;if(d.fil==='mes')S.f.sem='';pintar();$('[data-fil='+d.fil+']').focus()}
     else if(d.sg){var s=TB[d.sg].sel;if(t.checked)s[t.value]=1;else delete s[t.value];marcarSel(d.sg)}
