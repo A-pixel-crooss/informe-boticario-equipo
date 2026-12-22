@@ -404,13 +404,13 @@ function revisarArchivo(texto,nombre,forzar){
   var m=leerCSV(texto),cols=(m.shift()||[]).map(function(x){return x.trim()});
   var falta=['Guia','Estado','Novedad','Cliente','Fecha','en_bodega','investigacion','finalizado','Fecha de creacion','Ciudad','Tipo canal','Descripcion de novedad'].filter(function(c){return cols.indexOf(c)<0});
   if(falta.length) throw new Error('El archivo no trae estas columnas: '+falta.join(', ')+'. Descarga de nuevo el reporte de Servicios en CSV.');
-  var r={archivo:nombre,filas:0,nuevas:0,actualizadas:0,sinCambio:0,omitidas:0,malas:0,cols:cols},tmp={},base={};
+  var r={archivo:nombre,filas:0,nuevas:0,actualizadas:0,sinCambio:0,omitidas:0,malas:0,cols:cols,vistas:{},fmax:null},tmp={},base={};
   S.filas.forEach(function(x){base[x.Guia]=x});
   var lista=m.map(function(f){var o={};cols.forEach(function(c,i){o[c]=(f[i]||'').trim()});return o});
   lista.sort(function(a,b){return (P(a['Fecha de creacion'])||0)-(P(b['Fecha de creacion'])||0)||ultima(a)-ultima(b)});
   lista.forEach(function(o){
     if(!o.Guia||P(o['Fecha de creacion'])==null){r.malas++;return}
-    r.filas++;
+    r.filas++;r.vistas[o.Guia]=1;var fo=P(o.Fecha);if(fo!=null&&(r.fmax==null||fo>r.fmax))r.fmax=fo;
     var v=tmp[o.Guia]||base[o.Guia],vs=sumarVers(v,o),vt=JSON.stringify(vs),nuevaV=!v||vt!==(v._otros||'');
     if(v&&cols.every(function(c){return (v[c]||'')===o[c]})){if(nuevaV){tmp[o.Guia]=Object.assign({},v,{_otros:vt})}r.sinCambio++;return}
     if(v&&!forzar&&!gana(o,v)){if(nuevaV)tmp[o.Guia]=Object.assign({},v,{_otros:vt});r.omitidas++;return}
@@ -1040,6 +1040,8 @@ function revisar(t,n,forzar){
     d.innerHTML='<br><h3>'+E(n)+'</h3><div class="fichas">'+fic('Nuevas',num(r.nuevas))+fic('Actualizadas',num(r.actualizadas))+fic('Sin cambio',num(r.sinCambio))+'</div>'
     +(r.omitidas||forzar?'<label class="chk aviso"><input type="checkbox" id="forzar"'+(forzar?' checked':'')+'><span>'+(forzar?'Reemplazar aunque el archivo sea más antiguo que lo guardado.':num(r.omitidas)+(r.omitidas===1?' registro no se usa':' registros no se usan')+' porque la guía ya tiene uno finalizado y entregado, o más reciente. Quedan guardados en la ficha de la guía. Marca aquí solo si quieres reemplazar de todas formas.')+'</span></label><br>':'')
     +(r.malas?'<p class="aviso mal">'+num(r.malas)+' filas no tienen guía o fecha de creación y no se suben.</p><br>':'')
+    +(function(){var fa=G.filter(function(g){return (g.est==='Validación'||g.est==='Investigación')&&!r.vistas[g.guia]});if(!fa.length)return '';
+      return '<p class="aviso mal"><b>'+num(fa.length)+(fa.length===1?' guía abierta no viene':' guías abiertas no vienen')+' en este archivo</b>, así que no se pueden actualizar (por ejemplo '+fa.slice(0,3).map(function(g){return g.guia}).join(', ')+'). '+(r.fmax!=null?'El archivo llega hasta la Fecha '+fF(r.fmax)+' '+iso(r.fmax).slice(0,4)+'. ':'')+'Lo más probable es que ya se cerraron con una Fecha posterior y quedaron fuera del rango de la descarga. Descarga los Servicios con el rango de fechas hasta hoy y súbelo de nuevo.</p><br>'})()
     +'<button class="b p" data-a="confirmar"'+(r.cambios.length?'':' disabled')+'>'+(r.cambios.length?'Guardar '+num(r.cambios.length)+' guías':'No hay cambios por guardar')+'</button>';
     if($('#forzar'))$('#forzar').onchange=function(){revisar(t,n,this.checked)};
   }catch(e){REV=null;d.innerHTML='<br><p class="aviso mal">'+E(e.message)+'</p>'}
